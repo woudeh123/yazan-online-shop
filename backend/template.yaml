@@ -44,9 +44,6 @@ Globals:
     Layers:
       - !Ref SharedLayer
 
-Conditions:
-  IsProd: !Equals [!Ref Environment, prod]
-
 Resources:
   # ============================================================================
   # COGNITO
