@@ -1,13 +1,19 @@
-"""Create a new order (bank transfer payment)."""
+"""Create a new order — validates input, then triggers the Step Functions workflow."""
 
 import json
 import uuid
+import os
 from datetime import datetime, timezone
 from decimal import Decimal
 
+import boto3
+
 from shared.auth import get_user_email, get_user_id
-from shared.dynamodb import get_orders_table, get_products_table
+from shared.dynamodb import get_products_table
 from shared.response import error, parse_body, success
+
+sfn = boto3.client("stepfunctions")
+ORDER_WORKFLOW_ARN = os.environ.get("ORDER_WORKFLOW_ARN", "")
 
 
 class DecimalEncoder(json.JSONEncoder):
@@ -28,7 +34,8 @@ def handler(event, context):
 
     items = body.get("items", [])
     customer = body.get("customer", {})
-    payment_method = body.get("paymentMethod", "bank")
+    payment_method = body.get("paymentMethod", "paypal")
+    paypal_order_id = body.get("paypalOrderId")
 
     if not items:
         return error("Order must contain at least one item")
@@ -72,28 +79,36 @@ def handler(event, context):
     order_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
 
-    order = {
-        "userId": user_id,
+    # Build workflow input
+    workflow_input = {
         "orderId": order_id,
+        "userId": user_id,
         "items": order_items,
         "customer": customer,
-        "subtotal": subtotal,
-        "shipping": shipping,
-        "total": total,
+        "subtotal": float(subtotal),
+        "shipping": float(shipping),
+        "total": float(total),
         "paymentMethod": payment_method,
-        "paymentStatus": "pending",
-        "orderStatus": "created",
+        "paypalOrderId": paypal_order_id,
         "userEmail": get_user_email(event) or customer.get("email", ""),
         "createdAt": now,
-        "updatedAt": now,
     }
 
     try:
-        orders_table = get_orders_table()
-        orders_table.put_item(Item=order)
+        sfn.start_sync_execution(
+            stateMachineArn=ORDER_WORKFLOW_ARN,
+            name=f"order-{order_id}",
+            input=json.dumps(workflow_input, cls=DecimalEncoder),
+        )
 
-        response_order = json.loads(json.dumps(order, cls=DecimalEncoder))
-        return success(response_order, 201)
+        return success(
+            {
+                "orderId": order_id,
+                "status": "confirmed",
+                "total": float(total),
+            },
+            201,
+        )
     except Exception as e:
-        print(f"Error creating order: {e}")
-        return error("Failed to create order", 500)
+        print(f"Workflow execution failed: {e}")
+        return error("Order processing failed", 500)

@@ -1,35 +1,24 @@
 <div class="admin">
 
-  <!-- Login -->
-  <div *ngIf="!isLoggedIn" class="admin__login">
+  <!-- Not Authorized -->
+  <div *ngIf="!auth.isAdmin" class="admin__login">
     <div class="admin__login-card">
       <svg class="admin__lock-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
       </svg>
       <h1>Admin-Bereich</h1>
-      <p>Bitte Admin-Passwort eingeben</p>
-      <form (ngSubmit)="login()" class="admin__login-form">
-        <input
-          type="password"
-          [(ngModel)]="passwordInput"
-          name="password"
-          placeholder="Passwort"
-          class="admin__input"
-          autocomplete="off">
-        <p *ngIf="loginError" class="admin__error">{{ loginError }}</p>
-        <button type="submit" class="admin__btn admin__btn--primary">Anmelden</button>
-      </form>
+      <p *ngIf="!auth.isLoggedIn">Bitte melde dich mit einem Admin-Konto an.</p>
+      <p *ngIf="auth.isLoggedIn">Dein Konto hat keine Admin-Berechtigung.</p>
       <button (click)="goBack.emit()" class="admin__btn admin__btn--ghost">Zurück zum Shop</button>
     </div>
   </div>
 
   <!-- Admin Panel -->
-  <div *ngIf="isLoggedIn" class="admin__panel">
+  <div *ngIf="auth.isAdmin" class="admin__panel">
     <div class="admin__header">
       <h1>Produktverwaltung</h1>
       <div class="admin__header-actions">
         <span class="admin__badge">{{ products.length }} Produkte</span>
-        <button (click)="logout()" class="admin__btn admin__btn--ghost">Abmelden</button>
         <button (click)="goBack.emit()" class="admin__btn admin__btn--ghost">Zum Shop</button>
       </div>
     </div>

@@ -1,23 +1,54 @@
-# Yazan Online Shop
+# OUDEH – Premium Laptop Shop
 
-Vollständiger Online-Shop mit Angular Frontend und Serverless Backend (AWS Lambda, DynamoDB, Step Functions, PayPal Integration).
+Full-stack online shop with Angular 17 frontend and AWS Serverless backend (SAM, Lambda, DynamoDB, Cognito, PayPal).
 
-## 📂 Struktur
+## Architecture
+
+```
+┌──────────────┐     ┌───────────────┐     ┌───────────────────┐
+│  Angular 17  │────▶│  API Gateway  │────▶│  Lambda (Python)  │
+│  CloudFront  │     │  HTTP API     │     │  arm64 / 3.13     │
+│  S3          │     │  + Cognito    │     └────────┬──────────┘
+└──────────────┘     └───────────────┘              │
+                                              ┌─────┴─────┐
+                                              │ DynamoDB   │
+                                              │ Products   │
+                                              │ Orders     │
+                                              └───────────┘
+```
+
+**Frontend:** Angular 17 · TypeScript · SCSS · amazon-cognito-identity-js
+**Backend:** Python 3.13 · AWS SAM · Lambda (arm64) · API Gateway HTTP API · DynamoDB · Cognito
+**Payments:** PayPal REST API v2 (server-side create & capture)
+**CI/CD:** GitHub Actions with OIDC (PR → dev, merge → prod)
+
+## Project Structure
 
 ```
 yazan-shop/
-├── frontend/        # Angular Frontend (Feature 1: Produktliste)
-│   ├── src/
-│   ├── package.json
-│   ├── angular.json
-│   └── README.md
-├── backend/         # AWS Serverless Backend (separate Projekt)
-└── docs/            # Dokumentation
+├── .github/workflows/
+│   ├── deploy-dev.yml       # PR → deploy to dev
+│   └── deploy-prod.yml      # merge to main → deploy to prod
+├── backend/
+│   ├── template.yaml         # SAM infrastructure
+│   ├── samconfig.toml         # deployment configs (dev/prod)
+│   ├── pyproject.toml         # Python deps (Poetry)
+│   ├── layers/shared/         # Lambda Layer (shared Python code)
+│   ├── src/lambdas/           # Lambda function handlers
+│   └── tests/                 # pytest + moto unit tests
+├── frontend/
+│   ├── src/app/
+│   │   ├── core/services/     # AuthService, ProductService, OrderService, PaypalService
+│   │   ├── core/interceptors/ # AuthInterceptor (auto-attach ID token)
+│   │   ├── features/          # auth, admin, cart, checkout, products, legal
+│   │   └── state/cart/        # Cart state (localStorage)
+│   └── src/environments/      # local, dev, prod configs
+└── README.md
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
-### Frontend (Feature 1: Produktliste)
+### Frontend
 
 ```bash
 cd frontend
@@ -25,51 +56,75 @@ npm install
 npm start
 ```
 
-Öffne http://localhost:4200/
+Open http://localhost:4200
 
-**Features:**
-- ✅ Responsive Produktliste
-- ✅ Grid-Layout
-- ✅ "In den Warenkorb" Funktionalität
-- ✅ localStorage Integration
-- ✅ Unit Tests
+### Backend (local with SAM CLI)
 
-Siehe [frontend/README.md](./frontend/README.md) für Details.
+```bash
+cd backend
+poetry install
+sam build --template-file template.yaml
+sam local start-api --env-vars env.json
+```
 
-### Backend
+### Run Backend Tests
 
-Backend ist in separatem Projekt. Siehe `../yazan-online-shop/` für AWS Lambda Functions.
+```bash
+cd backend
+poetry run pytest tests/ -v
+```
 
-## 📚 Dokumentation
+## Environments
 
-- [Frontend README](./frontend/README.md) - Angular Projektstruktur, Setup, Features
-- `/docs` - Architektur und Deployment Guides (Backend)
+| Environment | Frontend | Backend | PayPal |
+|-------------|----------|---------|--------|
+| **local** | `ng serve` (localhost:4200) | `sam local start-api` | sandbox |
+| **dev** | CloudFront (auto-deployed on PR) | SAM stack `yazan-shop-dev` | sandbox |
+| **prod** | CloudFront (auto-deployed on merge) | SAM stack `yazan-shop-prod` | live |
 
-## 🔄 Workflow: Feature by Feature
+## API Endpoints
 
-Wir arbeiten iterativ:
-1. ✅ Feature 1: Produktliste (DONE)
-2. Feedback abwarten
-3. Feature 2: Warenkorb-Komponente
-4. Feedback abwarten
-5. ... weitere Features
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/products` | None | List all products |
+| GET | `/products/{id}` | None | Get single product |
+| POST | `/products` | Admin | Create product |
+| PUT | `/products/{id}` | Admin | Update product |
+| DELETE | `/products/{id}` | Admin | Delete product |
+| POST | `/orders` | User | Create order |
+| GET | `/orders` | User | List orders (own / all for admin) |
+| POST | `/paypal/create-order` | User | Create PayPal order |
+| POST | `/paypal/capture-order` | User | Capture PayPal payment |
+| POST | `/paypal/webhook` | None | PayPal webhook handler |
+| POST | `/admin/seed` | Admin | Seed default products |
 
-## 📝 Tech Stack
+## CI/CD Setup
 
-**Frontend:**
-- Angular 17
-- TypeScript 5.2
-- SCSS
-- RxJS
-- Jasmine/Karma
+### Required GitHub Secrets
 
-**Backend:**
-- AWS Lambda (Node.js)
-- DynamoDB
-- API Gateway
-- Step Functions
-- PayPal SDK
+| Secret | Description |
+|--------|-------------|
+| `AWS_ROLE_ARN_DEV` | IAM role ARN for dev (OIDC) |
+| `AWS_ROLE_ARN_PROD` | IAM role ARN for prod (OIDC) |
+| `PAYPAL_CLIENT_ID_DEV` | PayPal sandbox client ID |
+| `PAYPAL_CLIENT_SECRET_DEV` | PayPal sandbox secret |
+| `PAYPAL_CLIENT_ID_PROD` | PayPal live client ID |
+| `PAYPAL_CLIENT_SECRET_PROD` | PayPal live secret |
+| `FRONTEND_DOMAIN_PROD` | Production domain (for CORS) |
 
-## 📄 Lizenz
+### Deployment Flow
+
+1. **Create PR** → `deploy-dev.yml` deploys to dev stack
+2. **Merge to main** → `deploy-prod.yml` runs tests, deploys to prod stack
+
+### AWS OIDC Setup
+
+Create an IAM OIDC identity provider for `token.actions.githubusercontent.com` and a role with permissions for CloudFormation, S3, Lambda, DynamoDB, API Gateway, Cognito, CloudFront, and IAM.
+
+## Admin Access
+
+Admin access is controlled via Cognito user groups. Add a user to the `admin` group in the Cognito User Pool console to grant admin privileges. The admin panel is accessible via the footer link.
+
+## License
 
 MIT

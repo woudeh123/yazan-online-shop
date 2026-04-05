@@ -1,0 +1,108 @@
+import { Component, Output, EventEmitter } from '@angular/core';
+import { AuthService } from '../../core/services/auth.service';
+
+@Component({
+  selector: 'app-auth',
+  templateUrl: './auth.component.html',
+  styleUrls: ['./auth.component.scss'],
+})
+export class AuthComponent {
+  @Output() goBack = new EventEmitter<void>();
+  @Output() loggedIn = new EventEmitter<void>();
+
+  mode: 'login' | 'register' | 'confirm' = 'login';
+  email = '';
+  password = '';
+  name = '';
+  confirmCode = '';
+  errorMessage = '';
+  loading = false;
+  successMessage = '';
+
+  constructor(private auth: AuthService) {}
+
+  async onLogin(): Promise<void> {
+    if (!this.email.trim() || !this.password.trim()) {
+      this.errorMessage = 'Bitte E-Mail und Passwort eingeben.';
+      return;
+    }
+
+    this.loading = true;
+    this.errorMessage = '';
+
+    try {
+      await this.auth.signIn(this.email.trim(), this.password);
+      this.loggedIn.emit();
+    } catch (err: any) {
+      if (err.code === 'UserNotConfirmedException') {
+        this.mode = 'confirm';
+        this.errorMessage = 'Bitte bestätige zuerst deine E-Mail.';
+      } else if (err.code === 'NotAuthorizedException') {
+        this.errorMessage = 'Falsche E-Mail oder falsches Passwort.';
+      } else {
+        this.errorMessage = err.message || 'Anmeldung fehlgeschlagen.';
+      }
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async onRegister(): Promise<void> {
+    if (!this.email.trim() || !this.password.trim() || !this.name.trim()) {
+      this.errorMessage = 'Bitte alle Felder ausfüllen.';
+      return;
+    }
+
+    this.loading = true;
+    this.errorMessage = '';
+
+    try {
+      await this.auth.signUp(this.email.trim(), this.password, this.name.trim());
+      this.mode = 'confirm';
+      this.successMessage = 'Registrierung erfolgreich! Prüfe deine E-Mails für den Bestätigungscode.';
+    } catch (err: any) {
+      if (err.code === 'UsernameExistsException') {
+        this.errorMessage = 'Diese E-Mail ist bereits registriert.';
+      } else if (err.code === 'InvalidPasswordException') {
+        this.errorMessage = 'Passwort muss min. 8 Zeichen, Groß-/Kleinbuchstaben und Zahlen enthalten.';
+      } else {
+        this.errorMessage = err.message || 'Registrierung fehlgeschlagen.';
+      }
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async onConfirm(): Promise<void> {
+    if (!this.confirmCode.trim()) {
+      this.errorMessage = 'Bitte den Bestätigungscode eingeben.';
+      return;
+    }
+
+    this.loading = true;
+    this.errorMessage = '';
+
+    try {
+      await this.auth.confirmSignUp(this.email.trim(), this.confirmCode.trim());
+      this.successMessage = 'E-Mail bestätigt! Du kannst dich jetzt anmelden.';
+      this.mode = 'login';
+      this.confirmCode = '';
+    } catch (err: any) {
+      this.errorMessage = err.message || 'Bestätigung fehlgeschlagen.';
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  switchToRegister(): void {
+    this.mode = 'register';
+    this.errorMessage = '';
+    this.successMessage = '';
+  }
+
+  switchToLogin(): void {
+    this.mode = 'login';
+    this.errorMessage = '';
+    this.successMessage = '';
+  }
+}

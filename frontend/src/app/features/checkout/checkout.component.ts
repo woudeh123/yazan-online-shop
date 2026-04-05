@@ -1,5 +1,7 @@
 import { Component, OnInit, AfterViewChecked, Output, EventEmitter, ElementRef, ViewChild, NgZone } from '@angular/core';
 import { Product } from '../../shared/models/product.model';
+import { PaypalService } from '../../core/services/paypal.service';
+import { OrderService } from '../../core/services/order.service';
 import { environment } from '../../../environments/environment';
 
 declare var paypal: any;
@@ -26,6 +28,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   paypalScriptLoaded = false;
   orderSuccess = false;
   orderError = '';
+  processing = false;
 
   customer = {
     name: '',
@@ -34,6 +37,12 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     zip: '',
     city: ''
   };
+
+  constructor(
+    private ngZone: NgZone,
+    private paypalService: PaypalService,
+    private orderService: OrderService
+  ) {}
 
   ngOnInit(): void {
     this.loadCart();
@@ -52,8 +61,6 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
       this.renderPayPalButtons();
     }
   }
-
-  constructor(private ngZone: NgZone) {}
 
   loadCart(): void {
     const cartStr = localStorage.getItem('cart');
@@ -93,20 +100,31 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   selectPayment(method: 'paypal' | 'bank'): void {
     this.paymentMethod = method;
     if (method === 'paypal') {
-      this.paypalRendered = false; // re-render when switching back
+      this.paypalRendered = false;
     }
   }
 
-  placeOrder(): void {
-    if (!this.isFormValid) return;
-    this.orderSuccess = true;
-    this.orderPlaced.emit();
-  }
-
   placeBankOrder(): void {
-    if (!this.isFormValid) return;
-    this.orderSuccess = true;
-    this.orderPlaced.emit();
+    if (!this.isFormValid || this.processing) return;
+    this.processing = true;
+    this.orderError = '';
+
+    this.orderService.createOrder({
+      items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
+      customer: { ...this.customer },
+      paymentMethod: 'bank_transfer'
+    }).subscribe({
+      next: () => {
+        this.processing = false;
+        this.orderSuccess = true;
+        localStorage.removeItem('cart');
+        this.orderPlaced.emit();
+      },
+      error: () => {
+        this.processing = false;
+        this.orderError = 'Bestellung konnte nicht aufgegeben werden. Bitte versuche es erneut.';
+      }
+    });
   }
 
   back(): void {
@@ -114,7 +132,6 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   }
 
   onFormChange(): void {
-    // Reset PayPal buttons when form changes so they re-render with valid state
     if (this.paypalRendered && this.paypalButtonContainer?.nativeElement) {
       this.paypalButtonContainer.nativeElement.innerHTML = '';
       this.paypalRendered = false;
@@ -129,13 +146,12 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
 
     const clientId = environment.paypalClientId;
     if (!clientId || clientId === 'YOUR_PAYPAL_SANDBOX_CLIENT_ID' || clientId === 'YOUR_PAYPAL_LIVE_CLIENT_ID') {
-      // No real client ID — use demo mode (button just places order without PayPal)
       this.paypalLoaded = false;
       return;
     }
 
     const script = document.createElement('script');
-    script.src = `https://www.paypal.com/sdk/js?client-id=${clientId}&currency=EUR&locale=de_DE`;
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=EUR&locale=de_DE`;
     script.onload = () => {
       this.ngZone.run(() => {
         this.paypalScriptLoaded = true;
@@ -149,8 +165,6 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     if (!this.paypalButtonContainer?.nativeElement) return;
     this.paypalRendered = true;
 
-    const totalAmount = this.total.toFixed(2);
-
     paypal.Buttons({
       style: {
         layout: 'vertical',
@@ -159,57 +173,28 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         label: 'paypal',
         height: 48
       },
-      createOrder: (_data: any, actions: any) => {
-        return actions.order.create({
-          purchase_units: [{
-            description: 'OUDEH Laptop Shop Bestellung',
-            amount: {
-              currency_code: 'EUR',
-              value: totalAmount,
-              breakdown: {
-                item_total: {
-                  currency_code: 'EUR',
-                  value: this.subtotal.toFixed(2)
-                },
-                shipping: {
-                  currency_code: 'EUR',
-                  value: this.shipping.toFixed(2)
-                }
-              }
-            },
-            items: this.items.map(item => ({
-              name: item.name,
-              unit_amount: {
-                currency_code: 'EUR',
-                value: item.price.toFixed(2)
-              },
-              quantity: String(item.quantity)
-            })),
-            shipping: {
-              name: { full_name: this.customer.name },
-              address: {
-                address_line_1: this.customer.street,
-                admin_area_2: this.customer.city,
-                postal_code: this.customer.zip,
-                country_code: 'DE'
-              }
-            }
-          }],
-          payer: {
-            email_address: this.customer.email,
-            name: {
-              given_name: this.customer.name.split(' ')[0],
-              surname: this.customer.name.split(' ').slice(1).join(' ') || this.customer.name
-            }
-          }
+      createOrder: () => {
+        // Call our backend to create the PayPal order
+        return this.paypalService.createOrder({
+          items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
+          customer: { ...this.customer }
+        }).toPromise().then((res: any) => {
+          // Store orderId for capture
+          (this as any)._pendingOrderId = res.orderId;
+          return res.paypalOrderId;
         });
       },
-      onApprove: (_data: any, actions: any) => {
-        return actions.order.capture().then(() => {
-          this.ngZone.run(() => {
-            this.placeOrder();
+      onApprove: (data: any) => {
+        const orderId = (this as any)._pendingOrderId;
+        return this.paypalService.captureOrder(orderId, data.orderID)
+          .toPromise()
+          .then(() => {
+            this.ngZone.run(() => {
+              this.orderSuccess = true;
+              localStorage.removeItem('cart');
+              this.orderPlaced.emit();
+            });
           });
-        });
       },
       onError: (err: any) => {
         this.ngZone.run(() => {
