@@ -1,0 +1,11 @@
+{
+  "httpMethod": "GET",
+  "path": "/products",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "requestContext": {},
+  "body": null,
+  "pathParameters": null,
+  "queryStringParameters": null
+}
