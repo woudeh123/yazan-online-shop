@@ -5,10 +5,6 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened]
 
-permissions:
-  id-token: write
-  contents: read
-
 env:
   AWS_REGION: eu-central-1
   STACK_NAME: yazan-shop-dev
@@ -38,7 +34,8 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN_DEV }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install layer dependencies
@@ -63,6 +60,7 @@ jobs:
               "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
               "PayPalMode=sandbox" \
+              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
               "FrontendDomain=https://${{ steps.outputs.outputs.cloudfront-domain || 'placeholder.cloudfront.net' }}"
 
       - name: Get stack outputs
@@ -93,6 +91,7 @@ jobs:
               "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
               "PayPalMode=sandbox" \
+              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
               "FrontendDomain=https://${DOMAIN}"
 
   deploy-frontend:
@@ -110,7 +109,8 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN_DEV }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install dependencies

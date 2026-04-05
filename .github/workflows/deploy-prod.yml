@@ -4,10 +4,6 @@ on:
   push:
     branches: [main]
 
-permissions:
-  id-token: write
-  contents: read
-
 env:
   AWS_REGION: eu-central-1
   STACK_NAME: yazan-shop-prod
@@ -56,7 +52,8 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN_PROD }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install layer dependencies
@@ -81,6 +78,7 @@ jobs:
               "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_PROD }}" \
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_PROD }}" \
               "PayPalMode=live" \
+              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
               "FrontendDomain=https://${{ secrets.FRONTEND_DOMAIN_PROD }}"
 
       - name: Get stack outputs
@@ -109,7 +107,8 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN_PROD }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install dependencies
