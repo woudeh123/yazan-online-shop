@@ -1,0 +1,60 @@
+<div class="cart">
+
+  <!-- Empty State -->
+  <div *ngIf="items.length === 0" class="cart__empty">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+    <h3>Dein Warenkorb ist leer</h3>
+    <p>Füge Laptops hinzu, um loszulegen.</p>
+    <button (click)="continueShopping()" class="btn btn--primary">Laptops entdecken</button>
+  </div>
+
+  <!-- Cart with Items -->
+  <div *ngIf="items.length > 0" class="cart__layout">
+
+    <!-- Items List -->
+    <div class="cart__items">
+      <div *ngFor="let item of items" class="cart-item">
+        <div class="cart-item__img">
+          <img [src]="item.image" [alt]="item.name" />
+        </div>
+        <div class="cart-item__info">
+          <h4 class="cart-item__name">{{ item.name }}</h4>
+          <span *ngIf="item.category" class="cart-item__cat">{{ item.category }}</span>
+        </div>
+        <div class="cart-item__price">{{ formatPrice(item.price) }}</div>
+        <button (click)="removeItem(item.id)" class="cart-item__remove" aria-label="Entfernen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <aside class="cart__summary">
+      <h3>Bestellübersicht</h3>
+      <div class="summary__row">
+        <span>Zwischensumme</span>
+        <span>{{ formatPrice(subtotal) }}</span>
+      </div>
+      <div class="summary__row">
+        <span>Versand</span>
+        <span [class.summary__free]="shipping === 0">
+          {{ shipping === 0 ? 'Kostenlos' : formatPrice(shipping) }}
+        </span>
+      </div>
+      <div *ngIf="shipping > 0" class="summary__hint">
+        Noch {{ formatPrice(500 - subtotal) }} bis zum kostenlosen Versand.
+      </div>
+      <div class="summary__divider"></div>
+      <div class="summary__row summary__row--total">
+        <span>Gesamt</span>
+        <span>{{ formatPrice(total) }}</span>
+      </div>
+      <button (click)="checkout()" class="btn btn--primary btn--full">
+        Zur Kasse
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+      <button (click)="continueShopping()" class="btn btn--ghost btn--full">Weiter einkaufen</button>
+    </aside>
+
+  </div>
+</div>

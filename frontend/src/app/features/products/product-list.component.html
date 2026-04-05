@@ -1,0 +1,53 @@
+<section class="products">
+  <div class="products__inner">
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="products__loading">
+      <div class="spinner"></div>
+      <p>Produkte werden geladen …</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="error && !loading" class="products__error">
+      <p>{{ error }}</p>
+      <button (click)="loadProducts()" class="btn btn--outline btn--sm">Erneut versuchen</button>
+    </div>
+
+    <!-- Grid -->
+    <div *ngIf="!loading && !error" class="products__grid">
+      <article *ngFor="let product of products" class="card">
+        <div class="card__img">
+          <img [src]="product.image" [alt]="product.name" loading="lazy" />
+          <span *ngIf="product.category" class="card__badge">{{ product.category }}</span>
+        </div>
+        <div class="card__body">
+          <h3 class="card__title">{{ product.name }}</h3>
+          <p class="card__desc">{{ product.description }}</p>
+          <div class="card__footer">
+            <div class="card__price">
+              <span class="card__price-value">{{ formatPrice(product.price) }}</span>
+              <span class="card__price-vat">inkl. MwSt.</span>
+            </div>
+            <button
+              (click)="addToCart(product)"
+              class="btn btn--primary btn--sm"
+              [class.btn--added]="isInCart(product.id)"
+              [disabled]="isInCart(product.id)"
+              [attr.aria-label]="product.name + ' in den Warenkorb'"
+            >
+              <svg *ngIf="!isInCart(product.id)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+              <svg *ngIf="isInCart(product.id)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+              {{ isInCart(product.id) ? 'Im Warenkorb' : 'Hinzufügen' }}
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- Empty -->
+    <div *ngIf="!loading && !error && products.length === 0" class="products__empty">
+      <p>Aktuell sind keine Laptops verfügbar.</p>
+    </div>
+
+  </div>
+</section>

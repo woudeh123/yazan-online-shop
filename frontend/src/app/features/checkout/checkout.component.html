@@ -1,0 +1,179 @@
+<div class="checkout">
+
+  <!-- Left: Form -->
+  <div class="checkout__form">
+
+    <!-- Customer Info -->
+    <section class="section">
+      <h2 class="section__title">Kontaktdaten</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="name">Vollständiger Name</label>
+          <input id="name" type="text" placeholder="Max Mustermann"
+                 [(ngModel)]="customer.name" (ngModelChange)="onFormChange()" />
+        </div>
+        <div class="field">
+          <label for="email">E-Mail-Adresse</label>
+          <input id="email" type="email" placeholder="max@beispiel.de"
+                 [(ngModel)]="customer.email" (ngModelChange)="onFormChange()" />
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section__title">Lieferadresse</h2>
+      <div class="form-grid">
+        <div class="field field--full">
+          <label for="street">Straße &amp; Hausnr.</label>
+          <input id="street" type="text" placeholder="Musterstraße 12"
+                 [(ngModel)]="customer.street" (ngModelChange)="onFormChange()" />
+        </div>
+        <div class="field">
+          <label for="zip">PLZ</label>
+          <input id="zip" type="text" placeholder="10115"
+                 [(ngModel)]="customer.zip" (ngModelChange)="onFormChange()" />
+        </div>
+        <div class="field">
+          <label for="city">Stadt</label>
+          <input id="city" type="text" placeholder="Berlin"
+                 [(ngModel)]="customer.city" (ngModelChange)="onFormChange()" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Payment Method -->
+    <section class="section">
+      <h2 class="section__title">Zahlungsmethode</h2>
+      <div class="payment-options">
+
+        <!-- PayPal -->
+        <button class="payment-card"
+                [class.payment-card--active]="paymentMethod === 'paypal'"
+                (click)="selectPayment('paypal')">
+          <span class="payment-card__radio"></span>
+          <div class="payment-card__body">
+            <span class="payment-card__icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M19.5 7.5c.5 3-2 5.5-5.5 5.5h-1l-1 5H8.5l3-14h5c2.5 0 3.5 1.5 3 3.5z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M15 2.5c2.5 0 4 1.5 3.5 4-.5 3-3 5-6 5h-1L10 17H6l3.5-14.5H15z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+              </svg>
+            </span>
+            <div>
+              <span class="payment-card__label">PayPal</span>
+              <span class="payment-card__desc">Schnell &amp; sicher bezahlen</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Sparkasse / Überweisung -->
+        <button class="payment-card"
+                [class.payment-card--active]="paymentMethod === 'bank'"
+                (click)="selectPayment('bank')">
+          <span class="payment-card__radio"></span>
+          <div class="payment-card__body">
+            <span class="payment-card__icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <line x1="2" y1="10" x2="22" y2="10"/>
+              </svg>
+            </span>
+            <div>
+              <span class="payment-card__label">Überweisung / Sparkasse</span>
+              <span class="payment-card__desc">Banküberweisung (Vorkasse)</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Bank Details (visible when bank selected) -->
+      <div *ngIf="paymentMethod === 'bank'" class="bank-details">
+        <h3 class="bank-details__title">Bankverbindung</h3>
+        <div class="bank-details__row">
+          <span>Empfänger</span><strong>OUDEH GmbH</strong>
+        </div>
+        <div class="bank-details__row">
+          <span>IBAN</span><strong>DE89 3704 0044 0532 0130 00</strong>
+        </div>
+        <div class="bank-details__row">
+          <span>BIC</span><strong>COBADEFFXXX</strong>
+        </div>
+        <div class="bank-details__row">
+          <span>Verwendungszweck</span><strong>Bestellung + Dein Name</strong>
+        </div>
+        <p class="bank-details__note">
+          Bitte überweise den Gesamtbetrag nach Bestelleingang. Deine Bestellung wird nach Zahlungseingang bearbeitet.
+        </p>
+      </div>
+    </section>
+
+    <!-- Error -->
+    <div *ngIf="orderError" class="checkout__error">
+      <p>{{ orderError }}</p>
+    </div>
+  </div>
+
+  <!-- Right: Order Summary -->
+  <aside class="checkout__summary">
+    <div class="summary-card">
+      <h2 class="summary-card__title">Bestellübersicht</h2>
+
+      <div class="summary-card__items">
+        <div *ngFor="let item of items" class="summary-item">
+          <img [src]="item.image" [alt]="item.name" class="summary-item__img" />
+          <div class="summary-item__info">
+            <span class="summary-item__name">{{ item.name }}</span>
+            <span class="summary-item__price">{{ formatPrice(item.price) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-card__totals">
+        <div class="summary-row">
+          <span>Zwischensumme</span>
+          <span>{{ formatPrice(subtotal) }}</span>
+        </div>
+        <div class="summary-row">
+          <span>Versand</span>
+          <span>{{ shipping === 0 ? 'Kostenlos' : formatPrice(shipping) }}</span>
+        </div>
+        <div class="summary-row summary-row--total">
+          <span>Gesamt</span>
+          <span>{{ formatPrice(total) }}</span>
+        </div>
+      </div>
+
+      <!-- PayPal: show real buttons if SDK loaded, fallback button otherwise -->
+      <div *ngIf="paymentMethod === 'paypal'">
+        <!-- Hint: fill form first -->
+        <p *ngIf="!isFormValid" class="summary-card__form-hint">
+          Bitte fülle zuerst alle Felder aus, um fortzufahren.
+        </p>
+
+        <!-- PayPal Smart Buttons (real SDK) -->
+        <div *ngIf="paypalLoaded && isFormValid" #paypalButtonContainer class="paypal-buttons"></div>
+
+        <!-- Fallback button (no SDK / demo mode) -->
+        <button *ngIf="!paypalLoaded && isFormValid"
+                class="btn btn--paypal btn--full"
+                (click)="placeOrder()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.5 7.5c.5 3-2 5.5-5.5 5.5h-1l-1 5H8.5l3-14h5c2.5 0 3.5 1.5 3 3.5z"/></svg>
+          Mit PayPal bezahlen
+        </button>
+      </div>
+
+      <!-- Bank order button -->
+      <button *ngIf="paymentMethod === 'bank'"
+              class="btn btn--primary btn--full"
+              [disabled]="!isFormValid"
+              (click)="placeBankOrder()">
+        Bestellung abschicken
+      </button>
+
+      <p class="summary-card__hint">
+        Mit deiner Bestellung akzeptierst du unsere
+        <a href="#">AGB</a> und <a href="#">Datenschutzerklärung</a>.
+      </p>
+    </div>
+  </aside>
+
+</div>

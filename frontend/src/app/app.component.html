@@ -1,0 +1,104 @@
+<div class="app">
+  <!-- Navigation -->
+  <header class="nav">
+    <div class="nav__inner">
+      <a href="/" class="nav__logo">OUDEH</a>
+      <nav class="nav__links">
+        <a [class.nav__link--active]="currentPage === 'products'"
+           (click)="navigate('products')" class="nav__link">Laptops</a>
+        <a [class.nav__link--active]="currentPage === 'cart'"
+           (click)="navigate('cart')" class="nav__link nav__link--cart">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+          <span>Warenkorb</span>
+          <span *ngIf="cartCount > 0" class="nav__badge">{{ cartCount }}</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero (nur auf Produktseite) -->
+  <section *ngIf="currentPage === 'products'" class="hero">
+    <div class="hero__inner">
+      <p class="hero__eyebrow">Premium Laptops</p>
+      <h1 class="hero__title">Technik, die begeistert.</h1>
+      <p class="hero__subtitle">Handverlesene Laptops für Profis, Creator und Gamer – versandkostenfrei ab 500 €.</p>
+    </div>
+  </section>
+
+  <!-- Page Header (Cart/Checkout) -->
+  <div *ngIf="currentPage !== 'products' && currentPage !== 'impressum' && currentPage !== 'datenschutz' && currentPage !== 'agb' && currentPage !== 'versand' && currentPage !== 'faq' && currentPage !== 'admin'" class="page-header">
+    <div class="page-header__inner">
+      <button *ngIf="currentPage === 'checkout'" (click)="navigate('cart')" class="page-header__back">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Zurück zum Warenkorb
+      </button>
+      <h1 class="page-header__title">
+        {{ currentPage === 'cart' ? 'Warenkorb' : 'Kasse' }}
+      </h1>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <main class="main">
+    <!-- Products Page -->
+    <app-product-list *ngIf="currentPage === 'products'"
+      (addedToCart)="onAddedToCart()">
+    </app-product-list>
+
+    <!-- Cart Page -->
+    <app-cart *ngIf="currentPage === 'cart'"
+      (goToCheckout)="navigate('checkout')"
+      (goToProducts)="navigate('products')"
+      (cartChanged)="updateCartCount()">
+    </app-cart>
+
+    <!-- Checkout Page -->
+    <app-checkout *ngIf="currentPage === 'checkout'"
+      (orderPlaced)="onOrderPlaced()"
+      (goBack)="navigate('cart')">
+    </app-checkout>
+
+    <!-- Legal Pages -->
+    <app-legal *ngIf="currentPage === 'impressum' || currentPage === 'datenschutz' || currentPage === 'agb' || currentPage === 'versand' || currentPage === 'faq'"
+      [page]="currentPage"
+      (goBack)="navigate('products')">
+    </app-legal>
+
+    <!-- Admin -->
+    <app-admin *ngIf="currentPage === 'admin'"
+      (goBack)="navigate('products')">
+    </app-admin>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <span class="footer__logo">OUDEH</span>
+        <p>Dein Partner für Premium-Laptops.</p>
+      </div>
+      <div class="footer__group">
+        <h4>Rechtliches</h4>
+        <a (click)="navigate('impressum')" style="cursor:pointer">Impressum</a>
+        <a (click)="navigate('datenschutz')" style="cursor:pointer">Datenschutz</a>
+        <a (click)="navigate('agb')" style="cursor:pointer">AGB</a>
+      </div>
+      <div class="footer__group">
+        <h4>Kontakt</h4>
+        <a href="mailto:woudeh3@gmail.com">woudeh3&#64;gmail.com</a>
+        <a href="mailto:yazan.oudeh0@gmail.com">yazan.oudeh0&#64;gmail.com</a>
+      </div>
+      <div class="footer__group">
+        <h4>Service</h4>
+        <a (click)="navigate('versand')" style="cursor:pointer">Versand & Rückgabe</a>
+        <a (click)="navigate('faq')" style="cursor:pointer">FAQ</a>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p>&copy; 2026 OUDEH. Alle Rechte vorbehalten. · <a (click)="navigate('admin')" style="cursor:pointer; color: inherit; opacity: 0.5">Admin</a></p>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div class="toast" [class.show]="showToast">{{ toastMessage }}</div>
+</div>

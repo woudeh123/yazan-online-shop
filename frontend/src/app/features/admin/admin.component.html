@@ -1,0 +1,131 @@
+<div class="admin">
+
+  <!-- Login -->
+  <div *ngIf="!isLoggedIn" class="admin__login">
+    <div class="admin__login-card">
+      <svg class="admin__lock-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+      </svg>
+      <h1>Admin-Bereich</h1>
+      <p>Bitte Admin-Passwort eingeben</p>
+      <form (ngSubmit)="login()" class="admin__login-form">
+        <input
+          type="password"
+          [(ngModel)]="passwordInput"
+          name="password"
+          placeholder="Passwort"
+          class="admin__input"
+          autocomplete="off">
+        <p *ngIf="loginError" class="admin__error">{{ loginError }}</p>
+        <button type="submit" class="admin__btn admin__btn--primary">Anmelden</button>
+      </form>
+      <button (click)="goBack.emit()" class="admin__btn admin__btn--ghost">Zurück zum Shop</button>
+    </div>
+  </div>
+
+  <!-- Admin Panel -->
+  <div *ngIf="isLoggedIn" class="admin__panel">
+    <div class="admin__header">
+      <h1>Produktverwaltung</h1>
+      <div class="admin__header-actions">
+        <span class="admin__badge">{{ products.length }} Produkte</span>
+        <button (click)="logout()" class="admin__btn admin__btn--ghost">Abmelden</button>
+        <button (click)="goBack.emit()" class="admin__btn admin__btn--ghost">Zum Shop</button>
+      </div>
+    </div>
+
+    <!-- Product Form -->
+    <div class="admin__form-card">
+      <h2>{{ editingProduct ? 'Produkt bearbeiten' : 'Neues Produkt hinzufügen' }}</h2>
+
+      <div class="admin__form-grid">
+        <div class="admin__field">
+          <label>Produktname *</label>
+          <input type="text" [(ngModel)]="formName" placeholder="z. B. MacBook Pro 16&quot;" class="admin__input">
+        </div>
+        <div class="admin__field">
+          <label>Preis (€) *</label>
+          <input type="number" [(ngModel)]="formPrice" placeholder="z. B. 1899" class="admin__input" min="0" step="0.01">
+        </div>
+        <div class="admin__field">
+          <label>Kategorie</label>
+          <input type="text" [(ngModel)]="formCategory" placeholder="z. B. Gaming, Business, Apple" class="admin__input">
+        </div>
+        <div class="admin__field">
+          <label>Produktbild *</label>
+          <div class="admin__upload">
+            <label class="admin__upload-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Bild auswählen
+              <input type="file" accept="image/*" (change)="onFileSelected($event)" hidden>
+            </label>
+            <span *ngIf="formImage" class="admin__upload-ok">✓ Bild geladen</span>
+            <span *ngIf="!formImage" class="admin__upload-hint">JPG, PNG, WebP</span>
+          </div>
+        </div>
+        <div class="admin__field admin__field--full">
+          <label>Beschreibung *</label>
+          <textarea [(ngModel)]="formDescription" placeholder="Technische Details und Beschreibung des Laptops..." class="admin__textarea" rows="3"></textarea>
+        </div>
+      </div>
+
+      <!-- Image Preview -->
+      <div *ngIf="formImage" class="admin__preview">
+        <p>Bildvorschau:</p>
+        <img [src]="formImage" alt="Vorschau" (error)="formImage = ''">
+      </div>
+
+      <p *ngIf="formError" class="admin__error">{{ formError }}</p>
+
+      <div class="admin__form-actions">
+        <button *ngIf="!editingProduct" (click)="addProduct()" class="admin__btn admin__btn--primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Produkt hinzufügen
+        </button>
+        <button *ngIf="editingProduct" (click)="saveEdit()" class="admin__btn admin__btn--primary">Änderungen speichern</button>
+        <button *ngIf="editingProduct" (click)="cancelEdit()" class="admin__btn admin__btn--ghost">Abbrechen</button>
+      </div>
+    </div>
+
+    <!-- Product Table -->
+    <div class="admin__table-card">
+      <h2>Alle Produkte</h2>
+      <div class="admin__table-wrap">
+        <table class="admin__table">
+          <thead>
+            <tr>
+              <th>Bild</th>
+              <th>Name</th>
+              <th>Kategorie</th>
+              <th>Preis</th>
+              <th>Aktionen</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let product of products" [class.admin__row--editing]="editingProduct?.id === product.id">
+              <td>
+                <img [src]="product.image" [alt]="product.name" class="admin__thumb">
+              </td>
+              <td>
+                <strong>{{ product.name }}</strong>
+                <small>{{ product.description | slice:0:60 }}...</small>
+              </td>
+              <td><span class="admin__category">{{ product.category || '–' }}</span></td>
+              <td class="admin__price">{{ formatPrice(product.price) }}</td>
+              <td>
+                <div class="admin__actions">
+                  <button (click)="startEdit(product)" class="admin__btn admin__btn--small" title="Bearbeiten">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  </button>
+                  <button (click)="deleteProduct(product.id)" class="admin__btn admin__btn--small admin__btn--danger" title="Löschen">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,275 @@
+<div class="legal">
+  <button class="legal__back" (click)="back()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Zurück zum Shop
+  </button>
+
+  <!-- Impressum -->
+  <article *ngIf="page === 'impressum'" class="legal__content">
+    <h1>Impressum</h1>
+    <p class="legal__meta">Angaben gemäß § 5 TMG</p>
+
+    <h2>Anbieter</h2>
+    <p>
+      OUDEH<br>
+      Wael Oudeh<br>
+      Kruppstraße 12<br>
+      40227 Düsseldorf<br>
+      Deutschland
+    </p>
+
+    <h2>Kontakt</h2>
+    <p>
+      E-Mail: wael.oudeh98&#64;gmail.com<br>
+      Telefon: Auf Anfrage
+    </p>
+
+    <h2>Umsatzsteuer-ID</h2>
+    <p>Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: [wird nachgetragen]</p>
+
+    <h2>Verantwortlich für den Inhalt nach § 55 Abs. 2 RStV</h2>
+    <p>
+      Wael Oudeh<br>
+      Kruppstraße 12<br>
+      40227 Düsseldorf
+    </p>
+
+    <h2>Streitschlichtung</h2>
+    <p>
+      Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit:
+      <a href="https://ec.europa.eu/consumers/odr/" target="_blank" rel="noopener">https://ec.europa.eu/consumers/odr/</a>.
+    </p>
+    <p>Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+
+    <h2>Haftung für Inhalte</h2>
+    <p>
+      Als Diensteanbieter sind wir gemäß § 7 Abs.1 TMG für eigene Inhalte auf diesen Seiten nach den
+      allgemeinen Gesetzen verantwortlich. Nach §§ 8 bis 10 TMG sind wir als Diensteanbieter jedoch nicht
+      verpflichtet, übermittelte oder gespeicherte fremde Informationen zu überwachen oder nach Umständen
+      zu forschen, die auf eine rechtswidrige Tätigkeit hinweisen.
+    </p>
+  </article>
+
+  <!-- Datenschutz -->
+  <article *ngIf="page === 'datenschutz'" class="legal__content">
+    <h1>Datenschutzerklärung</h1>
+    <p class="legal__meta">Stand: März 2026</p>
+
+    <h2>1. Verantwortlicher</h2>
+    <p>
+      Wael Oudeh<br>
+      Kruppstraße 12, 40227 Düsseldorf<br>
+      E-Mail: wael.oudeh98&#64;gmail.com
+    </p>
+
+    <h2>2. Erhebung und Speicherung personenbezogener Daten</h2>
+    <p>
+      Beim Besuch unserer Website werden automatisch Informationen allgemeiner Natur erfasst
+      (IP-Adresse, Datum und Uhrzeit des Zugriffs, Name der abgerufenen Datei, verwendeter Webbrowser,
+      Betriebssystem). Diese Daten lassen keine Rückschlüsse auf Ihre Person zu.
+    </p>
+
+    <h2>3. Bestellvorgang</h2>
+    <p>
+      Bei einer Bestellung erheben wir folgende Daten: Name, E-Mail-Adresse, Lieferadresse.
+      Diese Daten werden ausschließlich zur Abwicklung Ihrer Bestellung verwendet und nicht an
+      Dritte weitergegeben, es sei denn, dies ist zur Vertragserfüllung (z. B. Versanddienstleister) erforderlich.
+    </p>
+
+    <h2>4. PayPal</h2>
+    <p>
+      Wenn Sie per PayPal bezahlen, werden Ihre Zahlungsdaten direkt an PayPal (Europe) übermittelt.
+      Es gelten die Datenschutzbestimmungen von PayPal:
+      <a href="https://www.paypal.com/de/webapps/mpp/ua/privacy-full" target="_blank" rel="noopener">PayPal Datenschutz</a>.
+    </p>
+
+    <h2>5. Cookies</h2>
+    <p>
+      Unsere Website verwendet keine Tracking-Cookies. Es werden lediglich technisch notwendige
+      Daten im lokalen Speicher (localStorage) Ihres Browsers gespeichert, um den Warenkorb zu verwalten.
+    </p>
+
+    <h2>6. Ihre Rechte</h2>
+    <p>
+      Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
+      Datenübertragbarkeit und Widerspruch. Wenden Sie sich dazu an: wael.oudeh98&#64;gmail.com
+    </p>
+
+    <h2>7. Beschwerderecht bei einer Aufsichtsbehörde</h2>
+    <p>
+      Sollten Sie der Ansicht sein, dass die Verarbeitung Ihrer Daten gegen das Datenschutzrecht verstößt,
+      haben Sie das Recht, sich bei einer Aufsichtsbehörde zu beschweren.
+    </p>
+  </article>
+
+  <!-- AGB -->
+  <article *ngIf="page === 'agb'" class="legal__content">
+    <h1>Allgemeine Geschäftsbedingungen</h1>
+    <p class="legal__meta">Stand: März 2026</p>
+
+    <h2>§ 1 Geltungsbereich</h2>
+    <p>
+      Diese Allgemeinen Geschäftsbedingungen (AGB) gelten für alle Bestellungen über unseren
+      Online-Shop OUDEH, betrieben von Wael Oudeh, Kruppstraße 12, 40227 Düsseldorf.
+    </p>
+
+    <h2>§ 2 Vertragsschluss</h2>
+    <p>
+      Die Darstellung der Produkte im Online-Shop stellt kein rechtlich bindendes Angebot dar, sondern
+      eine Aufforderung zur Bestellung. Durch Anklicken des Buttons „Bestellung abschicken" oder
+      „Mit PayPal bezahlen" geben Sie eine verbindliche Bestellung ab. Die Bestätigung des Eingangs
+      der Bestellung erfolgt per E-Mail.
+    </p>
+
+    <h2>§ 3 Preise und Zahlung</h2>
+    <p>
+      Alle Preise sind Endpreise und enthalten die gesetzliche Mehrwertsteuer. Versandkosten werden
+      gesondert ausgewiesen. Ab einem Bestellwert von 500 € ist der Versand kostenlos.
+    </p>
+    <p>Wir akzeptieren folgende Zahlungsarten:</p>
+    <ul>
+      <li>PayPal (inkl. Kreditkarte über PayPal)</li>
+      <li>Banküberweisung (Vorkasse)</li>
+    </ul>
+
+    <h2>§ 4 Lieferung</h2>
+    <p>
+      Die Lieferung erfolgt innerhalb Deutschlands. Die Lieferzeit beträgt in der Regel 3–5 Werktage.
+      Bei Zahlung per Vorkasse beginnt die Lieferfrist am Tag nach Zahlungseingang.
+    </p>
+
+    <h2>§ 5 Widerrufsrecht</h2>
+    <p>
+      Sie haben das Recht, binnen 14 Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.
+      Die Widerrufsfrist beträgt 14 Tage ab dem Tag, an dem Sie oder ein von Ihnen benannter Dritter
+      die Waren in Besitz genommen haben. Zur Ausübung des Widerrufsrechts senden Sie eine
+      E-Mail an: wael.oudeh98&#64;gmail.com
+    </p>
+
+    <h2>§ 6 Gewährleistung</h2>
+    <p>
+      Es gelten die gesetzlichen Gewährleistungsrechte. Die Gewährleistungsfrist beträgt bei neuen Waren
+      24 Monate ab Lieferung.
+    </p>
+
+    <h2>§ 7 Haftung</h2>
+    <p>
+      Wir haften unbeschränkt für Vorsatz und grobe Fahrlässigkeit. Bei leichter Fahrlässigkeit haften
+      wir nur bei Verletzung wesentlicher Vertragspflichten, begrenzt auf den vorhersehbaren, typischen Schaden.
+    </p>
+
+    <h2>§ 8 Schlussbestimmungen</h2>
+    <p>
+      Es gilt das Recht der Bundesrepublik Deutschland. Gerichtsstand für sämtliche Streitigkeiten ist
+      Düsseldorf, sofern der Kunde Kaufmann ist.
+    </p>
+  </article>
+
+  <!-- Versand & Rückgabe -->
+  <article *ngIf="page === 'versand'" class="legal__content">
+    <h1>Versand & Rückgabe</h1>
+    <p class="legal__meta">Alles rund um Lieferung, Versandkosten und Retouren</p>
+
+    <h2>Versandkosten</h2>
+    <p>
+      Wir versenden innerhalb Deutschlands. Die Versandkosten betragen <strong>4,99 €</strong> pro Bestellung.
+      Ab einem Bestellwert von <strong>500 €</strong> liefern wir <strong>versandkostenfrei</strong>.
+    </p>
+
+    <h2>Lieferzeit</h2>
+    <p>
+      Die Lieferzeit beträgt in der Regel <strong>3–5 Werktage</strong> nach Zahlungseingang.
+      Bei Zahlung per PayPal erfolgt der Versand in der Regel am nächsten Werktag.
+      Bei Banküberweisung (Vorkasse) beginnt die Lieferfrist am Tag nach dem Zahlungseingang.
+    </p>
+
+    <h2>Versandpartner</h2>
+    <p>
+      Wir versenden mit <strong>DHL</strong>. Nach dem Versand erhalten Sie per E-Mail eine
+      Sendungsverfolgungsnummer, mit der Sie Ihr Paket jederzeit tracken können.
+    </p>
+
+    <h2>Widerrufsrecht (Rückgabe)</h2>
+    <p>
+      Sie haben das Recht, binnen <strong>14 Tagen</strong> ohne Angabe von Gründen Ihre Bestellung zu widerrufen.
+      Die Frist beginnt ab dem Tag, an dem Sie (oder ein von Ihnen benannter Dritter) die Ware erhalten haben.
+    </p>
+    <p>Um Ihr Widerrufsrecht auszuüben, senden Sie eine E-Mail an:</p>
+    <p><strong>woudeh3&#64;gmail.com</strong> oder <strong>yazan.oudeh0&#64;gmail.com</strong></p>
+
+    <h2>Rücksendung</h2>
+    <p>
+      Bitte senden Sie die Ware <strong>originalverpackt und vollständig</strong> an folgende Adresse zurück:
+    </p>
+    <p>
+      OUDEH<br>
+      Wael Oudeh<br>
+      Kruppstraße 12<br>
+      40227 Düsseldorf
+    </p>
+    <p>Die Kosten der Rücksendung trägt der Käufer.</p>
+
+    <h2>Erstattung</h2>
+    <p>
+      Nach Erhalt und Prüfung der Rücksendung erstatten wir den Kaufpreis innerhalb von
+      <strong>7 Werktagen</strong> auf dem gleichen Zahlungsweg, über den die ursprüngliche Zahlung erfolgte.
+    </p>
+  </article>
+
+  <!-- FAQ -->
+  <article *ngIf="page === 'faq'" class="legal__content">
+    <h1>Häufig gestellte Fragen (FAQ)</h1>
+    <p class="legal__meta">Antworten auf die wichtigsten Fragen</p>
+
+    <h2>Welche Zahlungsarten bietet ihr an?</h2>
+    <p>
+      Wir akzeptieren <strong>PayPal</strong> (inkl. Kreditkarte und Lastschrift über PayPal)
+      sowie <strong>Banküberweisung</strong> (Vorkasse) auf unser Sparkasse-Konto.
+    </p>
+
+    <h2>Wie lange dauert die Lieferung?</h2>
+    <p>
+      Die Lieferung innerhalb Deutschlands dauert in der Regel <strong>3–5 Werktage</strong>.
+      Bei PayPal-Zahlung versenden wir meist am nächsten Werktag.
+    </p>
+
+    <h2>Kann ich meine Bestellung stornieren?</h2>
+    <p>
+      Ja, solange die Bestellung noch nicht versandt wurde, können Sie sie per E-Mail an
+      <strong>woudeh3&#64;gmail.com</strong> stornieren. Wurde die Ware bereits versendet,
+      nutzen Sie bitte Ihr 14-tägiges Widerrufsrecht.
+    </p>
+
+    <h2>Muss ich ein Kundenkonto erstellen?</h2>
+    <p>
+      Nein. Sie können als <strong>Gast bestellen</strong>, ohne ein Konto anzulegen.
+      Geben Sie einfach Ihren Namen, E-Mail und Lieferadresse beim Checkout ein.
+    </p>
+
+    <h2>Sind die Laptops neu oder gebraucht?</h2>
+    <p>
+      Alle Laptops in unserem Shop sind <strong>fabrikneu, original verpackt</strong> und
+      mit voller Herstellergarantie ausgestattet.
+    </p>
+
+    <h2>Ab wann ist der Versand kostenlos?</h2>
+    <p>
+      Ab einem Bestellwert von <strong>500 €</strong> entfallen die Versandkosten.
+      Unterhalb dieser Grenze berechnen wir 4,99 € Versandkosten.
+    </p>
+
+    <h2>Kann ich eine Rechnung bekommen?</h2>
+    <p>
+      Ja, nach Abschluss der Bestellung erhalten Sie eine Rechnung per E-Mail.
+      Auf Wunsch stellen wir auch eine Rechnung mit ausgewiesener Mehrwertsteuer aus.
+    </p>
+
+    <h2>Wie kann ich euch kontaktieren?</h2>
+    <p>Sie erreichen uns per E-Mail:</p>
+    <ul>
+      <li><strong>woudeh3&#64;gmail.com</strong></li>
+      <li><strong>yazan.oudeh0&#64;gmail.com</strong></li>
+    </ul>
+    <p>Wir antworten in der Regel innerhalb von 24 Stunden.</p>
+  </article>
+</div>

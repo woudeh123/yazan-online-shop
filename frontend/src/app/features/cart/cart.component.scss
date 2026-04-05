@@ -1,0 +1,218 @@
+.cart {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+
+  &__empty {
+    text-align: center;
+    padding: var(--space-16) 0;
+    color: var(--color-text-secondary);
+
+    svg {
+      color: var(--color-text-tertiary);
+      margin-bottom: var(--space-4);
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--color-text);
+      margin-bottom: var(--space-2);
+    }
+
+    p {
+      font-size: 0.9rem;
+      margin-bottom: var(--space-6);
+    }
+  }
+
+  &__layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: var(--space-8);
+    align-items: start;
+
+    @media (max-width: 860px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  &__summary {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    position: sticky;
+    top: calc(var(--nav-height) + var(--space-6));
+
+    h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: var(--space-5);
+    }
+  }
+}
+
+// Cart Item
+.cart-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color 0.15s;
+
+  &:hover {
+    border-color: var(--color-border-hover);
+  }
+
+  &__img {
+    width: 80px;
+    height: 60px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--color-surface);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__cat {
+    font-size: 0.7rem;
+    color: var(--color-text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  &__price {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--color-text);
+    white-space: nowrap;
+  }
+
+  &__remove {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-tertiary);
+    transition: all 0.15s;
+
+    &:hover {
+      background: var(--color-danger-light);
+      color: var(--color-danger);
+    }
+  }
+
+  @media (max-width: 500px) {
+    &__img { width: 56px; height: 42px; }
+    &__name { font-size: 0.8rem; }
+    &__price { font-size: 0.85rem; }
+  }
+}
+
+// Summary
+.summary {
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+    margin-bottom: var(--space-3);
+
+    &--total {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--color-text);
+      margin-bottom: var(--space-5);
+    }
+  }
+
+  &__free {
+    color: var(--color-success);
+    font-weight: 600;
+  }
+
+  &__hint {
+    font-size: 0.75rem;
+    color: var(--color-text-tertiary);
+    margin-bottom: var(--space-3);
+  }
+
+  &__divider {
+    height: 1px;
+    background: var(--color-border);
+    margin: var(--space-3) 0;
+  }
+}
+
+// Buttons
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  border: none;
+  font-size: 0.875rem;
+  padding: var(--space-3) var(--space-5);
+
+  &--primary {
+    background: var(--color-primary);
+    color: white;
+    &:hover { background: #1f2937; }
+  }
+
+  &--ghost {
+    background: transparent;
+    color: var(--color-text-secondary);
+    &:hover { color: var(--color-text); background: var(--color-surface); }
+  }
+
+  &--full {
+    width: 100%;
+    margin-bottom: var(--space-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
