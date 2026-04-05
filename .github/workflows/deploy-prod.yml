@@ -72,7 +72,7 @@ jobs:
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
             --on-failure DELETE \
-            --resolve-s3 \
+            --s3-bucket yazan-shop \
             --s3-prefix ${{ env.STACK_NAME }} \
             --parameter-overrides \
               "Environment=${{ env.ENVIRONMENT }}" \
