@@ -562,10 +562,6 @@ Resources:
       Handler: validate_payment.handler
       CodeUri: src/lambdas/workflow/
       Timeout: 10
-      Policies:
-        - Version: '2012-10-17'
-          Statement: []
-      Events: {}
 
   CreateOrderRecordFunction:
     Type: AWS::Serverless::Function
