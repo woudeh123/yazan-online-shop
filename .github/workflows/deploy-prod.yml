@@ -71,6 +71,7 @@ jobs:
             --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
+            --on-failure DELETE \
             --resolve-s3 \
             --s3-prefix ${{ env.STACK_NAME }} \
             --parameter-overrides \
