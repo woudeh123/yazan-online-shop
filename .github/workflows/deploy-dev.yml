@@ -1,0 +1,152 @@
+name: Deploy to Dev
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+env:
+  AWS_REGION: eu-central-1
+  STACK_NAME: yazan-shop-dev
+  ENVIRONMENT: dev
+
+jobs:
+  deploy-backend:
+    name: Deploy Backend (Dev)
+    runs-on: ubuntu-latest
+    outputs:
+      api-url: ${{ steps.outputs.outputs.api-url }}
+      user-pool-id: ${{ steps.outputs.outputs.user-pool-id }}
+      user-pool-client-id: ${{ steps.outputs.outputs.user-pool-client-id }}
+      frontend-bucket: ${{ steps.outputs.outputs.frontend-bucket }}
+      cloudfront-id: ${{ steps.outputs.outputs.cloudfront-id }}
+      cloudfront-domain: ${{ steps.outputs.outputs.cloudfront-domain }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install layer dependencies
+        run: pip install -r backend/layers/shared/requirements.txt -t backend/layers/shared/python/
+
+      - name: SAM Build
+        run: sam build --template-file backend/template.yaml
+
+      - name: SAM Deploy
+        run: |
+          sam deploy \
+            --template-file .aws-sam/build/template.yaml \
+            --stack-name ${{ env.STACK_NAME }} \
+            --region ${{ env.AWS_REGION }} \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --on-failure DELETE \
+            --s3-bucket yazan-shop \
+            --s3-prefix ${{ env.STACK_NAME }} \
+            --parameter-overrides \
+              "Environment=${{ env.ENVIRONMENT }}" \
+              "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
+              "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
+              "PayPalMode=sandbox" \
+              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
+              "FrontendDomain=https://${{ steps.outputs.outputs.cloudfront-domain || 'placeholder.cloudfront.net' }}"
+
+      - name: Get stack outputs
+        id: outputs
+        run: |
+          OUTPUTS=$(aws cloudformation describe-stacks --stack-name ${{ env.STACK_NAME }} --query 'Stacks[0].Outputs' --output json)
+          echo "api-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiUrl") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "user-pool-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="UserPoolId") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "user-pool-client-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="UserPoolClientId") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "frontend-bucket=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="FrontendBucketName") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "cloudfront-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDistributionId") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "cloudfront-domain=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDomainName") | .OutputValue')" >> $GITHUB_OUTPUT
+
+      - name: Update CORS with CloudFront domain
+        run: |
+          DOMAIN=${{ steps.outputs.outputs.cloudfront-domain }}
+          sam deploy \
+            --template-file .aws-sam/build/template.yaml \
+            --stack-name ${{ env.STACK_NAME }} \
+            --region ${{ env.AWS_REGION }} \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --on-failure DELETE \
+            --s3-bucket yazan-shop \
+            --s3-prefix ${{ env.STACK_NAME }} \
+            --parameter-overrides \
+              "Environment=${{ env.ENVIRONMENT }}" \
+              "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
+              "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
+              "PayPalMode=sandbox" \
+              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
+              "FrontendDomain=https://${DOMAIN}"
+
+  deploy-frontend:
+    name: Deploy Frontend (Dev)
+    runs-on: ubuntu-latest
+    needs: deploy-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Inject environment values
+        run: |
+          cat > frontend/src/environments/environment.dev.ts << EOF
+          export const environment = {
+            production: false,
+            apiUrl: '${{ needs.deploy-backend.outputs.api-url }}',
+            cognitoUserPoolId: '${{ needs.deploy-backend.outputs.user-pool-id }}',
+            cognitoClientId: '${{ needs.deploy-backend.outputs.user-pool-client-id }}',
+            cognitoRegion: '${{ env.AWS_REGION }}',
+            paypalClientId: '${{ secrets.PAYPAL_CLIENT_ID_DEV }}'
+          };
+          EOF
+
+      - name: Build Angular (dev)
+        run: npx ng build --configuration=dev
+        working-directory: frontend
+
+      - name: Deploy to S3
+        run: |
+          aws s3 sync frontend/dist/yazan-shop/ s3://${{ needs.deploy-backend.outputs.frontend-bucket }}/ \
+            --delete \
+            --cache-control "public, max-age=31536000, immutable" \
+            --exclude "index.html"
+          aws s3 cp frontend/dist/yazan-shop/index.html s3://${{ needs.deploy-backend.outputs.frontend-bucket }}/index.html \
+            --cache-control "no-cache, no-store, must-revalidate"
+
+      - name: Invalidate CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ needs.deploy-backend.outputs.cloudfront-id }} \
+            --paths "/*"

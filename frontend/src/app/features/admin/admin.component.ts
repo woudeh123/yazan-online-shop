@@ -1,5 +1,6 @@
 import { Component, OnInit, Output, EventEmitter } from '@angular/core';
 import { ProductService } from '../../core/services/product.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
 
 @Component({
@@ -9,10 +10,6 @@ import { Product } from '../../shared/models/product.model';
 })
 export class AdminComponent implements OnInit {
   @Output() goBack = new EventEmitter<void>();
-
-  isLoggedIn = false;
-  passwordInput = '';
-  loginError = '';
 
   products: Product[] = [];
   editingProduct: Product | null = null;
@@ -25,33 +22,17 @@ export class AdminComponent implements OnInit {
   formCategory = '';
   formError = '';
   uploadingImage = false;
+  saving = false;
 
-  private readonly ADMIN_PASSWORD = 'oudeh2026';
-
-  constructor(private productService: ProductService) {}
+  constructor(
+    private productService: ProductService,
+    public auth: AuthService
+  ) {}
 
   ngOnInit(): void {
-    const session = sessionStorage.getItem('oudeh_admin');
-    if (session === 'true') {
-      this.isLoggedIn = true;
+    if (this.auth.isAdmin) {
       this.loadProducts();
     }
-  }
-
-  login(): void {
-    if (this.passwordInput === this.ADMIN_PASSWORD) {
-      this.isLoggedIn = true;
-      this.loginError = '';
-      sessionStorage.setItem('oudeh_admin', 'true');
-      this.loadProducts();
-    } else {
-      this.loginError = 'Falsches Passwort.';
-    }
-  }
-
-  logout(): void {
-    this.isLoggedIn = false;
-    sessionStorage.removeItem('oudeh_admin');
   }
 
   loadProducts(): void {
@@ -71,16 +52,24 @@ export class AdminComponent implements OnInit {
   addProduct(): void {
     if (!this.validateForm()) return;
 
+    this.saving = true;
     this.productService.addProduct({
       name: this.formName.trim(),
       price: this.formPrice!,
       image: this.formImage.trim(),
       description: this.formDescription.trim(),
       category: this.formCategory.trim()
+    }).subscribe({
+      next: () => {
+        this.saving = false;
+        this.resetForm();
+        this.loadProducts();
+      },
+      error: () => {
+        this.saving = false;
+        this.formError = 'Fehler beim Speichern.';
+      }
     });
-
-    this.resetForm();
-    this.loadProducts();
   }
 
   startEdit(product: Product): void {
@@ -96,6 +85,7 @@ export class AdminComponent implements OnInit {
   saveEdit(): void {
     if (!this.editingProduct || !this.validateForm()) return;
 
+    this.saving = true;
     this.productService.updateProduct({
       id: this.editingProduct.id,
       name: this.formName.trim(),
@@ -103,10 +93,17 @@ export class AdminComponent implements OnInit {
       image: this.formImage.trim(),
       description: this.formDescription.trim(),
       category: this.formCategory.trim()
+    }).subscribe({
+      next: () => {
+        this.saving = false;
+        this.resetForm();
+        this.loadProducts();
+      },
+      error: () => {
+        this.saving = false;
+        this.formError = 'Fehler beim Speichern.';
+      }
     });
-
-    this.resetForm();
-    this.loadProducts();
   }
 
   cancelEdit(): void {
@@ -140,8 +137,10 @@ export class AdminComponent implements OnInit {
 
   deleteProduct(id: string): void {
     if (confirm('Dieses Produkt wirklich löschen?')) {
-      this.productService.deleteProduct(id);
-      this.loadProducts();
+      this.productService.deleteProduct(id).subscribe({
+        next: () => this.loadProducts(),
+        error: () => this.formError = 'Fehler beim Löschen.'
+      });
     }
   }
 

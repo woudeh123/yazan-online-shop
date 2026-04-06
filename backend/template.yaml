@@ -21,6 +21,10 @@ Parameters:
     Type: String
     Default: 'http://localhost:4200'
     Description: Frontend origin for CORS
+  SESEmailFrom:
+    Type: String
+    Default: ''
+    Description: Verified SES email for order confirmations
 
 Globals:
   Function:
@@ -39,9 +43,6 @@ Globals:
         FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
       - !Ref SharedLayer
-
-Conditions:
-  IsProd: !Equals [!Ref Environment, prod]
 
 Resources:
   # ============================================================================
@@ -355,11 +356,16 @@ Resources:
       FunctionName: !Sub 'yazan-shop-create-order-${Environment}'
       Handler: create_order.handler
       CodeUri: src/lambdas/orders/
+      Environment:
+        Variables:
+          ORDER_WORKFLOW_ARN: !Ref OrderWorkflowStateMachine
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
         - DynamoDBReadPolicy:
             TableName: !Ref ProductsTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt OrderWorkflowStateMachine.Name
       Events:
         Api:
           Type: HttpApi
@@ -444,6 +450,158 @@ Resources:
               Authorizer: NONE
 
   # ============================================================================
+  # STEP FUNCTIONS: ORDER WORKFLOW
+  # ============================================================================
+  OrderWorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: states.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeWorkflowLambdas
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - !GetAtt ValidatePaymentFunction.Arn
+                  - !GetAtt CreateOrderRecordFunction.Arn
+                  - !GetAtt UpdateInventoryFunction.Arn
+                  - !GetAtt SendConfirmationFunction.Arn
+
+  OrderWorkflowStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineType: EXPRESS
+      StateMachineName: !Sub 'yazan-shop-order-workflow-${Environment}'
+      RoleArn: !GetAtt OrderWorkflowRole.Arn
+      DefinitionString: !Sub |
+        {
+          "Comment": "Yazan Shop - Order Processing Workflow",
+          "StartAt": "ValidatePayment",
+          "States": {
+            "ValidatePayment": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${ValidatePaymentFunction.Arn}",
+                "Payload.$": "$"
+              },
+              "Retry": [{"ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2.0}],
+              "Catch": [{"ErrorEquals": ["States.ALL"], "Next": "PaymentFailed", "ResultPath": "$.error"}],
+              "ResultPath": "$.paymentResult",
+              "Next": "CreateOrderRecord"
+            },
+            "CreateOrderRecord": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${CreateOrderRecordFunction.Arn}",
+                "Payload.$": "$"
+              },
+              "Retry": [{"ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 2, "MaxAttempts": 2, "BackoffRate": 2.0}],
+              "Catch": [{"ErrorEquals": ["States.ALL"], "Next": "CompensatePayment", "ResultPath": "$.error"}],
+              "ResultPath": "$.orderResult",
+              "Next": "UpdateInventory"
+            },
+            "UpdateInventory": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${UpdateInventoryFunction.Arn}",
+                "Payload.$": "$"
+              },
+              "Catch": [{"ErrorEquals": ["States.ALL"], "Next": "CompensateOrder", "ResultPath": "$.error"}],
+              "ResultPath": "$.inventoryResult",
+              "Next": "SendConfirmation"
+            },
+            "SendConfirmation": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${SendConfirmationFunction.Arn}",
+                "Payload.$": "$"
+              },
+              "Catch": [{"ErrorEquals": ["States.ALL"], "Next": "OrderCompleted", "ResultPath": null}],
+              "Next": "OrderCompleted"
+            },
+            "OrderCompleted": {
+              "Type": "Succeed"
+            },
+            "PaymentFailed": {
+              "Type": "Fail",
+              "Error": "PaymentValidationFailed",
+              "Cause": "PayPal payment could not be verified"
+            },
+            "CompensatePayment": {
+              "Type": "Fail",
+              "Error": "OrderCreationFailed",
+              "Cause": "Order record could not be created after payment"
+            },
+            "CompensateOrder": {
+              "Type": "Fail",
+              "Error": "InventoryUpdateFailed",
+              "Cause": "Inventory could not be updated after order creation"
+            }
+          }
+        }
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS - WORKFLOW WORKERS
+  # ============================================================================
+  ValidatePaymentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-validate-payment-${Environment}'
+      Handler: validate_payment.handler
+      CodeUri: src/lambdas/workflow/
+      Timeout: 10
+
+  CreateOrderRecordFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-create-order-record-${Environment}'
+      Handler: create_order_record.handler
+      CodeUri: src/lambdas/workflow/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+
+  UpdateInventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-update-inventory-${Environment}'
+      Handler: update_inventory.handler
+      CodeUri: src/lambdas/workflow/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProductsTable
+
+  SendConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-send-confirmation-${Environment}'
+      Handler: send_confirmation.handler
+      CodeUri: src/lambdas/workflow/
+      Environment:
+        Variables:
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+
+  # ============================================================================
   # LAMBDA FUNCTIONS - ADMIN
   # ============================================================================
   SeedProductsFunction:
@@ -498,3 +656,7 @@ Outputs:
   CloudFrontDomainName:
     Description: CloudFront domain name
     Value: !GetAtt CloudFrontDistribution.DomainName
+
+  OrderWorkflowArn:
+    Description: Step Functions order workflow ARN
+    Value: !Ref OrderWorkflowStateMachine

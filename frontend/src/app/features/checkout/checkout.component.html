@@ -155,16 +155,17 @@
         <!-- Fallback button (no SDK / demo mode) -->
         <button *ngIf="!paypalLoaded && isFormValid"
                 class="btn btn--paypal btn--full"
-                (click)="placeOrder()">
+                [disabled]="processing"
+                (click)="placeBankOrder()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19.5 7.5c.5 3-2 5.5-5.5 5.5h-1l-1 5H8.5l3-14h5c2.5 0 3.5 1.5 3 3.5z"/></svg>
-          Mit PayPal bezahlen
+          Bestellung aufgeben (Demo)
         </button>
       </div>
 
       <!-- Bank order button -->
       <button *ngIf="paymentMethod === 'bank'"
               class="btn btn--primary btn--full"
-              [disabled]="!isFormValid"
+              [disabled]="!isFormValid || processing"
               (click)="placeBankOrder()">
         Bestellung abschicken
       </button>
