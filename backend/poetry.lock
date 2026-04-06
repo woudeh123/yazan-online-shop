@@ -1305,5 +1305,5 @@ dev = ["black", "moto", "pytest", "pytest-cov", "ruff"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.13"
-content-hash = "35403c41f2e8764a096bbd9afc6f27edd8314a3560ca917350e144c90cfabcbe"
+python-versions = ">=3.12"
+content-hash = "5e5b4d62f0734da9f090640bff0100bcbc2f5d43ce15a88baaac2e2ae386fbb5"
