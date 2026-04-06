@@ -15,6 +15,11 @@ const routes: Routes = [
   { path: 'cart', component: CartComponent },
   { path: 'checkout', component: CheckoutComponent, canActivate: [AuthGuard] },
   { path: 'legal', component: LegalComponent },
+  { path: 'impressum', component: LegalComponent, data: { page: 'impressum' } },
+  { path: 'datenschutz', component: LegalComponent, data: { page: 'datenschutz' } },
+  { path: 'agb', component: LegalComponent, data: { page: 'agb' } },
+  { path: 'versand', component: LegalComponent, data: { page: 'versand' } },
+  { path: 'faq', component: LegalComponent, data: { page: 'faq' } },
   { path: 'admin', component: AdminComponent, canActivate: [AdminGuard] },
   { path: 'auth', component: AuthComponent },
   { path: '**', redirectTo: 'products' }

@@ -36,9 +36,9 @@
       </div>
       <div class="footer__group">
         <h4>Rechtliches</h4>
-        <a (click)="navigate('impressum')" style="cursor:pointer">Impressum</a>
-        <a (click)="navigate('datenschutz')" style="cursor:pointer">Datenschutz</a>
-        <a (click)="navigate('agb')" style="cursor:pointer">AGB</a>
+        <a routerLink="/impressum" style="cursor:pointer">Impressum</a>
+        <a routerLink="/datenschutz" style="cursor:pointer">Datenschutz</a>
+        <a routerLink="/agb" style="cursor:pointer">AGB</a>
       </div>
       <div class="footer__group">
         <h4>Kontakt</h4>
@@ -46,15 +46,15 @@
       </div>
       <div class="footer__group">
         <h4>Service</h4>
-        <a (click)="navigate('versand')" style="cursor:pointer">Versand & Rückgabe</a>
-        <a (click)="navigate('faq')" style="cursor:pointer">FAQ</a>
+        <a routerLink="/versand" style="cursor:pointer">Versand & Rückgabe</a>
+        <a routerLink="/faq" style="cursor:pointer">FAQ</a>
       </div>
     </div>
     <div class="footer__bottom">
       <p>
         &copy; 2026 OUDEH. Alle Rechte vorbehalten.
         <ng-container *ngIf="auth.isAdmin">
-          · <a (click)="navigate('admin')" style="cursor:pointer; color: inherit; opacity: 0.5">Admin</a>
+          · <a routerLink="/admin" style="cursor:pointer; color: inherit; opacity: 0.5">Admin</a>
         </ng-container>
       </p>
     </div>
