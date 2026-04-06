@@ -21,6 +21,7 @@ def aws_env(monkeypatch):
     monkeypatch.setenv("PAYPAL_CLIENT_SECRET", "test-client-secret")
     monkeypatch.setenv("PAYPAL_MODE", "sandbox")
     monkeypatch.setenv("FRONTEND_DOMAIN", "http://localhost:4200")
+    monkeypatch.setenv("ORDER_WORKFLOW_ARN", "arn:aws:states:eu-central-1:123456789012:stateMachine:test-workflow")
 
 
 @pytest.fixture
