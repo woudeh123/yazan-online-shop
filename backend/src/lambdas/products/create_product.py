@@ -19,14 +19,21 @@ def handler(event, context):
 
     name = body.get("name", "").strip()
     price = body.get("price")
-    image = body.get("image", "").strip()
     description = body.get("description", "").strip()
     category = body.get("category", "").strip()
+
+    # Accept images as a list (new) or single image string (legacy)
+    raw_images = body.get("images", body.get("image", []))
+    if isinstance(raw_images, str):
+        raw_images = [raw_images] if raw_images.strip() else []
+    images = [img.strip() for img in raw_images if isinstance(img, str) and img.strip()]
 
     if not name:
         return error("Product name is required")
     if not price or float(price) <= 0:
         return error("Valid price is required")
+    if not images:
+        return error("At least one product image is required")
     if not description:
         return error("Description is required")
 
@@ -34,7 +41,7 @@ def handler(event, context):
         "id": str(uuid.uuid4()),
         "name": name,
         "price": Decimal(str(price)),
-        "image": image,
+        "images": images,
         "description": description,
         "category": category,
         "createdAt": datetime.now(timezone.utc).isoformat(),
@@ -44,8 +51,6 @@ def handler(event, context):
     try:
         table = get_products_table()
         table.put_item(Item=product)
-
-        # Return with float price for JSON
         product["price"] = float(product["price"])
         return success(product, 201)
     except Exception as e:

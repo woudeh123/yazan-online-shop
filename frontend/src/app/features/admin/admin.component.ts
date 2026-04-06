@@ -1,14 +1,18 @@
-import { Component, OnInit, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { ProductService } from '../../core/services/product.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
+
+const MAX_IMAGES = 5;
+const MAX_SIZE_MB = 10;
 
 @Component({
   selector: 'app-admin',
   templateUrl: './admin.component.html',
   styleUrls: ['./admin.component.scss']
 })
-export class AdminComponent implements OnInit {
+export class AdminComponent implements OnInit, OnDestroy {
   @Output() goBack = new EventEmitter<void>();
 
   products: Product[] = [];
@@ -17,12 +21,15 @@ export class AdminComponent implements OnInit {
   // Form fields
   formName = '';
   formPrice: number | null = null;
-  formImage = '';
   formDescription = '';
   formCategory = '';
   formError = '';
-  uploadingImage = false;
   saving = false;
+
+  // Image state
+  uploadedImages: string[] = [];    // S3 URLs already uploaded
+  pendingFiles: File[] = [];        // files chosen but not yet sent to S3
+  pendingPreviews: string[] = [];   // local blob: URLs for preview
 
   constructor(
     private productService: ProductService,
@@ -35,6 +42,10 @@ export class AdminComponent implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    this.pendingPreviews.forEach(url => URL.revokeObjectURL(url));
+  }
+
   loadProducts(): void {
     this.productService.getProducts().subscribe(p => this.products = p);
   }
@@ -42,97 +53,120 @@ export class AdminComponent implements OnInit {
   resetForm(): void {
     this.formName = '';
     this.formPrice = null;
-    this.formImage = '';
     this.formDescription = '';
     this.formCategory = '';
     this.formError = '';
     this.editingProduct = null;
+    this.pendingPreviews.forEach(url => URL.revokeObjectURL(url));
+    this.pendingFiles = [];
+    this.pendingPreviews = [];
+    this.uploadedImages = [];
   }
 
-  addProduct(): void {
-    if (!this.validateForm()) return;
+  onFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = ''; // allow re-selecting same file
 
-    this.saving = true;
-    this.productService.addProduct({
-      name: this.formName.trim(),
-      price: this.formPrice!,
-      image: this.formImage.trim(),
-      description: this.formDescription.trim(),
-      category: this.formCategory.trim()
-    }).subscribe({
-      next: () => {
-        this.saving = false;
-        this.resetForm();
-        this.loadProducts();
-      },
-      error: () => {
-        this.saving = false;
-        this.formError = 'Fehler beim Speichern.';
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        this.formError = `${file.name}: nur Bilddateien erlaubt (JPG, PNG, WebP).`;
+        return;
       }
-    });
+      if (file.size > MAX_SIZE_MB * 1024 * 1024) {
+        this.formError = `${file.name} ist zu groß (max. ${MAX_SIZE_MB} MB).`;
+        return;
+      }
+    }
+
+    const total = this.uploadedImages.length + this.pendingFiles.length + files.length;
+    if (total > MAX_IMAGES) {
+      this.formError = `Maximal ${MAX_IMAGES} Bilder pro Produkt.`;
+      return;
+    }
+
+    for (const file of files) {
+      this.pendingFiles.push(file);
+      this.pendingPreviews.push(URL.createObjectURL(file));
+    }
+    this.formError = '';
+  }
+
+  removePending(index: number): void {
+    URL.revokeObjectURL(this.pendingPreviews[index]);
+    this.pendingFiles.splice(index, 1);
+    this.pendingPreviews.splice(index, 1);
+  }
+
+  removeUploaded(index: number): void {
+    this.uploadedImages.splice(index, 1);
+  }
+
+  async addProduct(): Promise<void> {
+    if (!this.validateForm()) return;
+    this.saving = true;
+
+    try {
+      const newUrls = await this.uploadPending();
+      const images = [...this.uploadedImages, ...newUrls];
+
+      this.productService.addProduct({
+        name: this.formName.trim(),
+        price: this.formPrice!,
+        images,
+        description: this.formDescription.trim(),
+        category: this.formCategory.trim()
+      }).subscribe({
+        next: () => { this.saving = false; this.resetForm(); this.loadProducts(); },
+        error: () => { this.saving = false; this.formError = 'Fehler beim Speichern.'; }
+      });
+    } catch {
+      this.saving = false;
+      this.formError = 'Fehler beim Hochladen der Bilder.';
+    }
   }
 
   startEdit(product: Product): void {
     this.editingProduct = product;
     this.formName = product.name;
     this.formPrice = product.price;
-    this.formImage = product.image;
     this.formDescription = product.description;
     this.formCategory = product.category || '';
+    this.formError = '';
+    this.pendingPreviews.forEach(url => URL.revokeObjectURL(url));
+    this.pendingFiles = [];
+    this.pendingPreviews = [];
+    this.uploadedImages = [...(product.images || [])];
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  saveEdit(): void {
+  async saveEdit(): Promise<void> {
     if (!this.editingProduct || !this.validateForm()) return;
-
     this.saving = true;
-    this.productService.updateProduct({
-      id: this.editingProduct.id,
-      name: this.formName.trim(),
-      price: this.formPrice!,
-      image: this.formImage.trim(),
-      description: this.formDescription.trim(),
-      category: this.formCategory.trim()
-    }).subscribe({
-      next: () => {
-        this.saving = false;
-        this.resetForm();
-        this.loadProducts();
-      },
-      error: () => {
-        this.saving = false;
-        this.formError = 'Fehler beim Speichern.';
-      }
-    });
+
+    try {
+      const newUrls = await this.uploadPending();
+      const images = [...this.uploadedImages, ...newUrls];
+
+      this.productService.updateProduct({
+        id: this.editingProduct.id,
+        name: this.formName.trim(),
+        price: this.formPrice!,
+        images,
+        description: this.formDescription.trim(),
+        category: this.formCategory.trim()
+      }).subscribe({
+        next: () => { this.saving = false; this.resetForm(); this.loadProducts(); },
+        error: () => { this.saving = false; this.formError = 'Fehler beim Speichern.'; }
+      });
+    } catch {
+      this.saving = false;
+      this.formError = 'Fehler beim Hochladen der Bilder.';
+    }
   }
 
   cancelEdit(): void {
     this.resetForm();
-  }
-
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      this.formError = 'Bitte nur Bilddateien auswählen (JPG, PNG, WebP).';
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      this.formError = 'Das Bild darf maximal 2 MB groß sein.';
-      return;
-    }
-
-    this.uploadingImage = true;
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.formImage = reader.result as string;
-      this.uploadingImage = false;
-      this.formError = '';
-    };
-    reader.readAsDataURL(file);
   }
 
   deleteProduct(id: string): void {
@@ -151,6 +185,18 @@ export class AdminComponent implements OnInit {
     }).format(value);
   }
 
+  private async uploadPending(): Promise<string[]> {
+    const urls: string[] = [];
+    for (const file of this.pendingFiles) {
+      const { uploadUrl, imageUrl } = await firstValueFrom(
+        this.productService.getUploadUrl(file.name, file.type)
+      );
+      await firstValueFrom(this.productService.uploadToS3(uploadUrl, file));
+      urls.push(imageUrl);
+    }
+    return urls;
+  }
+
   private validateForm(): boolean {
     if (!this.formName.trim()) {
       this.formError = 'Bitte einen Produktnamen eingeben.';
@@ -160,8 +206,8 @@ export class AdminComponent implements OnInit {
       this.formError = 'Bitte einen gültigen Preis eingeben.';
       return false;
     }
-    if (!this.formImage.trim()) {
-      this.formError = 'Bitte eine Bild-URL eingeben.';
+    if (this.uploadedImages.length === 0 && this.pendingFiles.length === 0) {
+      this.formError = 'Bitte mindestens ein Produktbild hochladen.';
       return false;
     }
     if (!this.formDescription.trim()) {

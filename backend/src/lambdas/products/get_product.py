@@ -1,9 +1,10 @@
 """Get a single product by ID."""
 
-from shared.dynamodb import get_products_table
-from shared.response import success, error
-from decimal import Decimal
 import json
+from decimal import Decimal
+
+from shared.dynamodb import get_products_table
+from shared.response import error, success
 
 
 class DecimalEncoder(json.JSONEncoder):
@@ -11,6 +12,14 @@ class DecimalEncoder(json.JSONEncoder):
         if isinstance(o, Decimal):
             return float(o)
         return super().default(o)
+
+
+def _normalize(product: dict) -> dict:
+    """Ensure product has an `images` list (migrates old `image` field)."""
+    if "images" not in product:
+        old = product.pop("image", None)
+        product["images"] = [old] if old else []
+    return product
 
 
 def handler(event, context):
@@ -26,7 +35,7 @@ def handler(event, context):
         if not item:
             return error("Product not found", 404)
 
-        product = json.loads(json.dumps(item, cls=DecimalEncoder))
+        product = _normalize(json.loads(json.dumps(item, cls=DecimalEncoder)))
         return success(product)
     except Exception as e:
         print(f"Error getting product: {e}")

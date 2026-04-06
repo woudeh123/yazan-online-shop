@@ -22,31 +22,39 @@ def handler(event, context):
 
     name = body.get("name", "").strip()
     price = body.get("price")
-    image = body.get("image", "").strip()
     description = body.get("description", "").strip()
     category = body.get("category", "").strip()
+
+    # Accept images as a list (new) or single image string (legacy)
+    raw_images = body.get("images", body.get("image", []))
+    if isinstance(raw_images, str):
+        raw_images = [raw_images] if raw_images.strip() else []
+    images = [img.strip() for img in raw_images if isinstance(img, str) and img.strip()]
 
     if not name:
         return error("Product name is required")
     if not price or float(price) <= 0:
         return error("Valid price is required")
+    if not images:
+        return error("At least one product image is required")
 
     try:
         table = get_products_table()
-
-        # Verify product exists
         existing = table.get_item(Key={"id": product_id}).get("Item")
         if not existing:
             return error("Product not found", 404)
 
         table.update_item(
             Key={"id": product_id},
-            UpdateExpression="SET #n = :name, price = :price, image = :image, description = :desc, category = :cat, updatedAt = :updated",
+            UpdateExpression=(
+                "SET #n = :name, price = :price, images = :images, "
+                "description = :desc, category = :cat, updatedAt = :updated"
+            ),
             ExpressionAttributeNames={"#n": "name"},
             ExpressionAttributeValues={
                 ":name": name,
                 ":price": Decimal(str(price)),
-                ":image": image,
+                ":images": images,
                 ":desc": description,
                 ":cat": category,
                 ":updated": datetime.now(timezone.utc).isoformat(),
@@ -57,7 +65,7 @@ def handler(event, context):
             "id": product_id,
             "name": name,
             "price": float(price),
-            "image": image,
+            "images": images,
             "description": description,
             "category": category,
         }

@@ -39,4 +39,19 @@ export class ProductService {
   deleteProduct(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
+
+  getUploadUrl(filename: string, contentType: string): Observable<{ uploadUrl: string; imageUrl: string }> {
+    return this.http.post<{ uploadUrl: string; imageUrl: string }>(
+      `${this.apiUrl}/upload-url`,
+      { filename, contentType }
+    );
+  }
+
+  uploadToS3(uploadUrl: string, file: File): Observable<void> {
+    // Use HttpClient directly — the auth interceptor skips non-API URLs,
+    // so no Authorization header is added to the presigned S3 request.
+    return this.http.put<void>(uploadUrl, file, {
+      headers: { 'Content-Type': file.type }
+    });
+  }
 }
