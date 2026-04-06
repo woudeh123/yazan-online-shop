@@ -121,16 +121,28 @@ jobs:
 
       - name: Inject environment values
         run: |
-          cat > frontend/src/environments/environment.dev.ts << EOF
+          API_URL="${{ needs.deploy-backend.outputs.api-url }}"
+          # Ensure API URL has https:// protocol prefix
+          if [[ -n "$API_URL" && ! "$API_URL" =~ ^https?:// ]]; then
+            API_URL="https://$API_URL"
+          fi
+          cat > frontend/src/environments/environment.dev.ts << 'EOF'
           export const environment = {
             production: false,
-            apiUrl: '${{ needs.deploy-backend.outputs.api-url }}',
-            cognitoUserPoolId: '${{ needs.deploy-backend.outputs.user-pool-id }}',
-            cognitoClientId: '${{ needs.deploy-backend.outputs.user-pool-client-id }}',
-            cognitoRegion: '${{ env.AWS_REGION }}',
-            paypalClientId: '${{ secrets.PAYPAL_CLIENT_ID_DEV }}'
+            apiUrl: 'INJECT_API_URL',
+            cognitoUserPoolId: 'INJECT_USER_POOL_ID',
+            cognitoClientId: 'INJECT_CLIENT_ID',
+            cognitoRegion: 'INJECT_REGION',
+            paypalClientId: 'INJECT_PAYPAL_CLIENT_ID'
           };
           EOF
+          sed -i "s|INJECT_API_URL|${API_URL}|g" frontend/src/environments/environment.dev.ts
+          sed -i "s|INJECT_USER_POOL_ID|${{ needs.deploy-backend.outputs.user-pool-id }}|g" frontend/src/environments/environment.dev.ts
+          sed -i "s|INJECT_CLIENT_ID|${{ needs.deploy-backend.outputs.user-pool-client-id }}|g" frontend/src/environments/environment.dev.ts
+          sed -i "s|INJECT_REGION|${{ env.AWS_REGION }}|g" frontend/src/environments/environment.dev.ts
+          sed -i "s|INJECT_PAYPAL_CLIENT_ID|${{ secrets.PAYPAL_CLIENT_ID_DEV }}|g" frontend/src/environments/environment.dev.ts
+          echo "Generated environment.dev.ts:"
+          cat frontend/src/environments/environment.dev.ts
 
       - name: Build Angular (dev)
         run: npx ng build --configuration=dev
