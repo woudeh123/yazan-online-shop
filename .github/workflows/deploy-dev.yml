@@ -126,6 +126,11 @@ jobs:
           if [[ -n "$API_URL" && ! "$API_URL" =~ ^https?:// ]]; then
             API_URL="https://$API_URL"
           fi
+          # Validate URL format
+          if [[ -z "$API_URL" || ! "$API_URL" =~ ^https?://[a-zA-Z0-9] ]]; then
+            echo "::error::Invalid API URL: $API_URL"
+            exit 1
+          fi
           cat > frontend/src/environments/environment.dev.ts << 'EOF'
           export const environment = {
             production: false,

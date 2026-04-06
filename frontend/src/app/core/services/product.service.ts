@@ -14,13 +14,13 @@ export class ProductService {
 
   getProducts(): Observable<Product[]> {
     return this.http.get<Product[]>(this.apiUrl).pipe(
-      retry({ count: 2, delay: (_, retryCount) => timer(retryCount * 1000) })
+      retry({ count: 2, delay: (_, retryCount) => timer((retryCount + 1) * 1000) })
     );
   }
 
   getProductById(id: string): Observable<Product> {
     return this.http.get<Product>(`${this.apiUrl}/${id}`).pipe(
-      retry({ count: 2, delay: (_, retryCount) => timer(retryCount * 1000) })
+      retry({ count: 2, delay: (_, retryCount) => timer((retryCount + 1) * 1000) })
     );
   }
 
