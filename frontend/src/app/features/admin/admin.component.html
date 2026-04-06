@@ -29,50 +29,62 @@
 
       <div class="admin__form-grid">
         <div class="admin__field">
-          <label>Produktname *</label>
-          <input type="text" [(ngModel)]="formName" placeholder="z. B. MacBook Pro 16&quot;" class="admin__input">
+          <label for="admin-name">Produktname *</label>
+          <input id="admin-name" name="productName" type="text" [(ngModel)]="formName" placeholder="z. B. MacBook Pro 16&quot;" class="admin__input">
         </div>
         <div class="admin__field">
-          <label>Preis (€) *</label>
-          <input type="number" [(ngModel)]="formPrice" placeholder="z. B. 1899" class="admin__input" min="0" step="0.01">
+          <label for="admin-price">Preis (€) *</label>
+          <input id="admin-price" name="productPrice" type="number" [(ngModel)]="formPrice" placeholder="z. B. 1899" class="admin__input" min="0" step="0.01">
         </div>
         <div class="admin__field">
-          <label>Kategorie</label>
-          <input type="text" [(ngModel)]="formCategory" placeholder="z. B. Gaming, Business, Apple" class="admin__input">
+          <label for="admin-category">Kategorie</label>
+          <input id="admin-category" name="productCategory" type="text" [(ngModel)]="formCategory" placeholder="z. B. Gaming, Business, Apple" class="admin__input">
         </div>
+
+        <!-- Image Upload -->
         <div class="admin__field">
-          <label>Produktbild *</label>
-          <div class="admin__upload">
-            <label class="admin__upload-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Bild auswählen
-              <input type="file" accept="image/*" (change)="onFileSelected($event)" hidden>
-            </label>
-            <span *ngIf="formImage" class="admin__upload-ok">✓ Bild geladen</span>
-            <span *ngIf="!formImage" class="admin__upload-hint">JPG, PNG, WebP</span>
-          </div>
+          <label>Produktbilder * <span class="admin__img-count">({{ uploadedImages.length + pendingFiles.length }}/5)</span></label>
+          <label class="admin__upload-btn" [class.admin__upload-btn--disabled]="uploadedImages.length + pendingFiles.length >= 5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Bilder auswählen
+            <input type="file" accept="image/*" multiple (change)="onFilesSelected($event)"
+                   [disabled]="uploadedImages.length + pendingFiles.length >= 5" hidden>
+          </label>
         </div>
+
         <div class="admin__field admin__field--full">
-          <label>Beschreibung *</label>
-          <textarea [(ngModel)]="formDescription" placeholder="Technische Details und Beschreibung des Laptops..." class="admin__textarea" rows="3"></textarea>
+          <label for="admin-description">Beschreibung *</label>
+          <textarea id="admin-description" name="productDescription" [(ngModel)]="formDescription" placeholder="Technische Details und Beschreibung des Laptops..." class="admin__textarea" rows="3"></textarea>
         </div>
       </div>
 
-      <!-- Image Preview -->
-      <div *ngIf="formImage" class="admin__preview">
-        <p>Bildvorschau:</p>
-        <img [src]="formImage" alt="Vorschau" (error)="formImage = ''">
+      <!-- Image Previews -->
+      <div *ngIf="uploadedImages.length > 0 || pendingFiles.length > 0" class="admin__img-grid">
+        <!-- Already on S3 -->
+        <div *ngFor="let url of uploadedImages; let i = index" class="admin__img-item">
+          <img [src]="url" alt="Bild {{ i + 1 }}" (error)="removeUploaded(i)">
+          <button class="admin__img-remove" (click)="removeUploaded(i)" type="button" title="Entfernen">×</button>
+          <span *ngIf="i === 0" class="admin__img-badge">Hauptbild</span>
+        </div>
+        <!-- Pending local files -->
+        <div *ngFor="let preview of pendingPreviews; let i = index" class="admin__img-item admin__img-item--pending">
+          <img [src]="preview" alt="Vorschau {{ i + 1 }}">
+          <button class="admin__img-remove" (click)="removePending(i)" type="button" title="Entfernen">×</button>
+          <span class="admin__img-badge admin__img-badge--pending">Wird hochgeladen</span>
+        </div>
       </div>
 
       <p *ngIf="formError" class="admin__error">{{ formError }}</p>
 
       <div class="admin__form-actions">
-        <button *ngIf="!editingProduct" (click)="addProduct()" class="admin__btn admin__btn--primary">
+        <button *ngIf="!editingProduct" (click)="addProduct()" class="admin__btn admin__btn--primary" [disabled]="saving">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Produkt hinzufügen
+          {{ saving ? 'Wird gespeichert…' : 'Produkt hinzufügen' }}
         </button>
-        <button *ngIf="editingProduct" (click)="saveEdit()" class="admin__btn admin__btn--primary">Änderungen speichern</button>
-        <button *ngIf="editingProduct" (click)="cancelEdit()" class="admin__btn admin__btn--ghost">Abbrechen</button>
+        <button *ngIf="editingProduct" (click)="saveEdit()" class="admin__btn admin__btn--primary" [disabled]="saving">
+          {{ saving ? 'Wird gespeichert…' : 'Änderungen speichern' }}
+        </button>
+        <button *ngIf="editingProduct" (click)="cancelEdit()" class="admin__btn admin__btn--ghost" [disabled]="saving">Abbrechen</button>
       </div>
     </div>
 
@@ -93,7 +105,7 @@
           <tbody>
             <tr *ngFor="let product of products" [class.admin__row--editing]="editingProduct?.id === product.id">
               <td>
-                <img [src]="product.image" [alt]="product.name" class="admin__thumb">
+                <img [src]="product.images[0]" [alt]="product.name" class="admin__thumb">
               </td>
               <td>
                 <strong>{{ product.name }}</strong>

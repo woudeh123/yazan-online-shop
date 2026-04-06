@@ -38,6 +38,15 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Get existing CloudFront domain (if stack exists)
+        id: existing
+        run: |
+          DOMAIN=$(aws cloudformation describe-stacks \
+            --stack-name ${{ env.STACK_NAME }} \
+            --query 'Stacks[0].Outputs[?OutputKey==`CloudFrontDomainName`].OutputValue' \
+            --output text 2>/dev/null || echo "")
+          echo "cloudfront-domain=${DOMAIN}" >> $GITHUB_OUTPUT
+
       - name: Install layer dependencies
         run: pip install -r backend/layers/shared/requirements.txt -t backend/layers/shared/python/
 
@@ -46,6 +55,9 @@ jobs:
 
       - name: SAM Deploy
         run: |
+          DOMAIN="${{ steps.existing.outputs.cloudfront-domain }}"
+          FRONTEND_DOMAIN="${DOMAIN:+https://${DOMAIN}}"
+          FRONTEND_DOMAIN="${FRONTEND_DOMAIN:-http://localhost:4200}"
           sam deploy \
             --template-file .aws-sam/build/template.yaml \
             --stack-name ${{ env.STACK_NAME }} \
@@ -62,7 +74,7 @@ jobs:
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
               "PayPalMode=sandbox" \
               "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-              "FrontendDomain=https://${{ steps.outputs.outputs.cloudfront-domain || 'placeholder.cloudfront.net' }}"
+              "FrontendDomain=${FRONTEND_DOMAIN}"
 
       - name: Get stack outputs
         id: outputs
@@ -75,26 +87,32 @@ jobs:
           echo "cloudfront-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDistributionId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "cloudfront-domain=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDomainName") | .OutputValue')" >> $GITHUB_OUTPUT
 
-      - name: Update CORS with CloudFront domain
+      - name: Update CORS if CloudFront domain changed
         run: |
-          DOMAIN=${{ steps.outputs.outputs.cloudfront-domain }}
-          sam deploy \
-            --template-file .aws-sam/build/template.yaml \
-            --stack-name ${{ env.STACK_NAME }} \
-            --region ${{ env.AWS_REGION }} \
-            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
-            --no-confirm-changeset \
-            --no-fail-on-empty-changeset \
-            --on-failure DELETE \
-            --s3-bucket yazan-shop \
-            --s3-prefix ${{ env.STACK_NAME }} \
-            --parameter-overrides \
-              "Environment=${{ env.ENVIRONMENT }}" \
-              "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
-              "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
-              "PayPalMode=sandbox" \
-              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-              "FrontendDomain=https://${DOMAIN}"
+          EXISTING="${{ steps.existing.outputs.cloudfront-domain }}"
+          NEW="${{ steps.outputs.outputs.cloudfront-domain }}"
+          if [ "$EXISTING" != "$NEW" ] && [ -n "$NEW" ]; then
+            echo "CloudFront domain changed, updating CORS..."
+            sam deploy \
+              --template-file .aws-sam/build/template.yaml \
+              --stack-name ${{ env.STACK_NAME }} \
+              --region ${{ env.AWS_REGION }} \
+              --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+              --no-confirm-changeset \
+              --no-fail-on-empty-changeset \
+              --on-failure DELETE \
+              --s3-bucket yazan-shop \
+              --s3-prefix ${{ env.STACK_NAME }} \
+              --parameter-overrides \
+                "Environment=${{ env.ENVIRONMENT }}" \
+                "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
+                "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
+                "PayPalMode=sandbox" \
+                "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
+                "FrontendDomain=https://${NEW}"
+          else
+            echo "CloudFront domain unchanged, skipping CORS update."
+          fi
 
   deploy-frontend:
     name: Deploy Frontend (Dev)
@@ -122,11 +140,9 @@ jobs:
       - name: Inject environment values
         run: |
           API_URL="${{ needs.deploy-backend.outputs.api-url }}"
-          # Ensure API URL has https:// protocol prefix
           if [[ -n "$API_URL" && ! "$API_URL" =~ ^https?:// ]]; then
             API_URL="https://$API_URL"
           fi
-          # Validate URL format
           if [[ -z "$API_URL" || ! "$API_URL" =~ ^https?://[a-zA-Z0-9] ]]; then
             echo "::error::Invalid API URL: $API_URL"
             exit 1

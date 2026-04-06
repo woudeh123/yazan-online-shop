@@ -64,7 +64,12 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
 
   loadCart(): void {
     const cartStr = localStorage.getItem('cart');
-    const products: Product[] = cartStr ? JSON.parse(cartStr) : [];
+    const raw: any[] = cartStr ? JSON.parse(cartStr) : [];
+    // Normalize products that were stored before the images[] migration
+    const products: Product[] = raw.map(p => ({
+      ...p,
+      images: p.images ?? (p.image ? [p.image] : [])
+    }));
     this.items = products.map(p => ({ ...p, quantity: 1 }));
   }
 

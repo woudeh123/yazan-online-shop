@@ -1,21 +1,14 @@
 """HTTP response helpers for API Gateway Lambda proxy integration."""
 
 import json
-import os
 
-FRONTEND_DOMAIN = os.environ.get("FRONTEND_DOMAIN", "http://localhost:4200")
-
-CORS_HEADERS = {
-    "Access-Control-Allow-Origin": FRONTEND_DOMAIN,
-    "Access-Control-Allow-Headers": "Content-Type,Authorization",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-}
+_HEADERS = {"Content-Type": "application/json"}
 
 
 def success(body: dict | list, status_code: int = 200) -> dict:
     return {
         "statusCode": status_code,
-        "headers": {**CORS_HEADERS, "Content-Type": "application/json"},
+        "headers": _HEADERS,
         "body": json.dumps(body),
     }
 
@@ -23,7 +16,7 @@ def success(body: dict | list, status_code: int = 200) -> dict:
 def error(message: str, status_code: int = 400) -> dict:
     return {
         "statusCode": status_code,
-        "headers": {**CORS_HEADERS, "Content-Type": "application/json"},
+        "headers": _HEADERS,
         "body": json.dumps({"error": message}),
     }
 

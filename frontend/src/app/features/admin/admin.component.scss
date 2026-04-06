@@ -137,30 +137,10 @@
   font-family: inherit;
 }
 
-.admin__preview {
-  margin-top: 1rem;
-
-  p {
-    font-size: 0.82rem;
-    color: var(--color-text-muted);
-    margin-bottom: 0.5rem;
-  }
-
-  img {
-    width: 200px;
-    height: 130px;
-    object-fit: cover;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
-  }
-}
-
 /* ── Upload ── */
-.admin__upload {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.25rem;
+.admin__img-count {
+  font-weight: 400;
+  color: var(--color-text-muted);
 }
 
 .admin__upload-btn {
@@ -175,22 +155,82 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
+  margin-top: 0.25rem;
 
   &:hover {
     border-color: var(--color-primary);
     background: #f8f9fa;
   }
+
+  &--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
 }
 
-.admin__upload-ok {
-  color: #28a745;
-  font-size: 0.85rem;
+/* ── Image Grid ── */
+.admin__img-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.admin__img-item {
+  position: relative;
+  width: 110px;
+
+  img {
+    width: 110px;
+    height: 75px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    display: block;
+  }
+
+  &--pending img {
+    opacity: 0.7;
+  }
+}
+
+.admin__img-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dc3545;
+  color: white;
+  border: none;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    background: #b02a37;
+  }
+}
+
+.admin__img-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  background: rgba(0,0,0,0.55);
+  color: white;
+  font-size: 0.65rem;
   font-weight: 600;
-}
+  padding: 1px 5px;
+  border-radius: 3px;
 
-.admin__upload-hint {
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
+  &--pending {
+    background: rgba(255,153,0,0.85);
+  }
 }
 
 .admin__error {
