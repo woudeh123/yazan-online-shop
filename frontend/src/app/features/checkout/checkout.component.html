@@ -9,12 +9,14 @@
       <div class="form-grid">
         <div class="field">
           <label for="name">Vollständiger Name</label>
-          <input id="name" type="text" placeholder="Max Mustermann"
+          <input id="name" name="name" type="text" placeholder="Max Mustermann"
+                 autocomplete="name"
                  [(ngModel)]="customer.name" (ngModelChange)="onFormChange()" />
         </div>
         <div class="field">
           <label for="email">E-Mail-Adresse</label>
-          <input id="email" type="email" placeholder="max@beispiel.de"
+          <input id="email" name="email" type="email" placeholder="max@beispiel.de"
+                 autocomplete="email"
                  [(ngModel)]="customer.email" (ngModelChange)="onFormChange()" />
         </div>
       </div>
@@ -25,17 +27,20 @@
       <div class="form-grid">
         <div class="field field--full">
           <label for="street">Straße &amp; Hausnr.</label>
-          <input id="street" type="text" placeholder="Musterstraße 12"
+          <input id="street" name="street" type="text" placeholder="Musterstraße 12"
+                 autocomplete="street-address"
                  [(ngModel)]="customer.street" (ngModelChange)="onFormChange()" />
         </div>
         <div class="field">
           <label for="zip">PLZ</label>
-          <input id="zip" type="text" placeholder="10115"
+          <input id="zip" name="zip" type="text" placeholder="10115"
+                 autocomplete="postal-code"
                  [(ngModel)]="customer.zip" (ngModelChange)="onFormChange()" />
         </div>
         <div class="field">
           <label for="city">Stadt</label>
-          <input id="city" type="text" placeholder="Berlin"
+          <input id="city" name="city" type="text" placeholder="Berlin"
+                 autocomplete="address-level2"
                  [(ngModel)]="customer.city" (ngModelChange)="onFormChange()" />
         </div>
       </div>
