@@ -11,6 +11,9 @@ import { AdminComponent } from './features/admin/admin.component';
 import { AuthComponent } from './features/auth/auth.component';
 import { CoreModule } from './core/core.module';
 import { SharedModule } from './shared/shared.module';
+import { AppRoutingModule } from './app-routing.module';
+import { AdminGuard } from './admin.guard';
+import { AuthGuard } from './auth.guard';
 
 @NgModule({
   declarations: [
@@ -27,9 +30,10 @@ import { SharedModule } from './shared/shared.module';
     CommonModule,
     FormsModule,
     CoreModule,
-    SharedModule
+    SharedModule,
+    AppRoutingModule
   ],
-  providers: [],
+  providers: [AdminGuard, AuthGuard],
   bootstrap: [AppComponent]
 })
 export class AppModule { }
