@@ -47,6 +47,9 @@ jobs:
             --output text 2>/dev/null || echo "")
           echo "cloudfront-domain=${DOMAIN}" >> $GITHUB_OUTPUT
 
+      - name: Install layer dependencies
+        run: pip install -r backend/layers/shared/requirements.txt -t backend/layers/shared/python/
+
       - name: SAM Build
         run: sam build --template-file backend/template.yaml
 
