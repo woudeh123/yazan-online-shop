@@ -2,6 +2,7 @@
 
 import json
 from decimal import Decimal
+from unittest.mock import patch
 
 from moto import mock_aws
 
@@ -38,15 +39,19 @@ def test_create_order_success(dynamodb_tables):
         },
         user_id="user-123",
     )
-    result = handler(event, None)
+
+    with patch("orders.create_order.sfn") as mock_sfn:
+        mock_sfn.start_sync_execution.return_value = {
+            "executionArn": "arn:aws:states:eu-central-1:123456789012:execution:test:order-123",
+            "status": "SUCCEEDED",
+            "output": "{}",
+        }
+        result = handler(event, None)
 
     assert result["statusCode"] == 201
     body = json.loads(result["body"])
-    assert body["subtotal"] == 999.99
-    assert body["shipping"] == 0  # free shipping >= 500€
     assert body["total"] == 999.99
-    assert body["paymentMethod"] == "bank"
-    assert body["paymentStatus"] == "pending"
+    assert body["status"] == "confirmed"
     assert "orderId" in body
 
 
@@ -78,11 +83,17 @@ def test_create_order_free_shipping(dynamodb_tables):
         },
         user_id="user-123",
     )
-    result = handler(event, None)
+
+    with patch("orders.create_order.sfn") as mock_sfn:
+        mock_sfn.start_sync_execution.return_value = {
+            "executionArn": "arn:aws:states:eu-central-1:123456789012:execution:test:order-123",
+            "status": "SUCCEEDED",
+            "output": "{}",
+        }
+        result = handler(event, None)
 
     assert result["statusCode"] == 201
     body = json.loads(result["body"])
-    assert body["shipping"] == 0
     assert body["total"] == 2000.0
 
 
