@@ -150,8 +150,6 @@ Resources:
       ContentUri: layers/shared/
       CompatibleRuntimes: [python3.13]
       CompatibleArchitectures: [arm64]
-    Metadata:
-      BuildMethod: python3.13
 
   # ============================================================================
   # API GATEWAY
