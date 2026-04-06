@@ -14,6 +14,7 @@ export interface AuthUser {
   name?: string;
   groups: string[];
   idToken: string;
+  accessToken: string; // ✅ FIX
 }
 
 @Injectable({
@@ -41,6 +42,10 @@ export class AuthService {
     return this.currentUser?.idToken ?? null;
   }
 
+  get accessToken(): string | null {
+    return this.currentUser?.accessToken ?? null; // ✅ FIX
+  }
+
   private get isConfigured(): boolean {
     return !!(
       environment.cognitoUserPoolId &&
@@ -59,7 +64,7 @@ export class AuthService {
       this.restoreSession();
     } else {
       this.userPool = null as any;
-      console.warn('Cognito not configured — auth disabled. Set cognitoUserPoolId and cognitoClientId in environment.ts');
+      console.warn('Cognito not configured — auth disabled.');
     }
   }
 
@@ -71,12 +76,9 @@ export class AuthService {
         new CognitoUserAttribute({ Name: 'name', Value: name }),
       ];
 
-      this.userPool.signUp(email, password, attributes, [], (err: any, result: any) => {
-        if (err) {
-          reject(err);
-        } else {
-          resolve();
-        }
+      this.userPool.signUp(email, password, attributes, [], (err) => {
+        if (err) reject(err);
+        else resolve();
       });
     });
   }
@@ -89,12 +91,9 @@ export class AuthService {
         Pool: this.userPool,
       });
 
-      cognitoUser.confirmRegistration(code, true, (err: any, result: any) => {
-        if (err) {
-          reject(err);
-        } else {
-          resolve();
-        }
+      cognitoUser.confirmRegistration(code, true, (err) => {
+        if (err) reject(err);
+        else resolve();
       });
     });
   }
@@ -118,9 +117,7 @@ export class AuthService {
           this.currentUserSubject.next(user);
           resolve(user);
         },
-        onFailure: (err: any) => {
-          reject(err);
-        },
+        onFailure: reject,
       });
     });
   }
@@ -128,27 +125,22 @@ export class AuthService {
   signOut(): void {
     if (this.isConfigured) {
       const cognitoUser = this.userPool.getCurrentUser();
-      if (cognitoUser) {
-        cognitoUser.signOut();
-      }
+      if (cognitoUser) cognitoUser.signOut();
     }
     this.currentUserSubject.next(null);
   }
 
   refreshSession(): Promise<AuthUser | null> {
     if (!this.isConfigured) return Promise.resolve(null);
+
     return new Promise((resolve) => {
       const cognitoUser = this.userPool.getCurrentUser();
-      if (!cognitoUser) {
-        resolve(null);
-        return;
-      }
+      if (!cognitoUser) return resolve(null);
 
-      cognitoUser.getSession((err: Error | null, session: CognitoUserSession | null) => {
+      cognitoUser.getSession((err, session) => {
         if (err || !session || !session.isValid()) {
           this.currentUserSubject.next(null);
-          resolve(null);
-          return;
+          return resolve(null);
         }
 
         const user = this.extractUser(session);
@@ -160,10 +152,11 @@ export class AuthService {
 
   private restoreSession(): void {
     if (!this.isConfigured) return;
+
     const cognitoUser = this.userPool.getCurrentUser();
     if (!cognitoUser) return;
 
-    cognitoUser.getSession((err: Error | null, session: CognitoUserSession | null) => {
+    cognitoUser.getSession((err, session) => {
       if (!err && session && session.isValid()) {
         const user = this.extractUser(session);
         this.currentUserSubject.next(user);
@@ -173,6 +166,7 @@ export class AuthService {
 
   private extractUser(session: CognitoUserSession): AuthUser {
     const idToken = session.getIdToken();
+    const accessToken = session.getAccessToken(); // ✅ FIX
     const payload = idToken.decodePayload();
 
     return {
@@ -180,6 +174,7 @@ export class AuthService {
       name: payload['name'] || '',
       groups: payload['cognito:groups'] || [],
       idToken: idToken.getJwtToken(),
+      accessToken: accessToken.getJwtToken(), // ✅ FIX
     };
   }
 }
