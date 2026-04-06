@@ -24,7 +24,11 @@ export class CartComponent implements OnInit {
 
   loadCart(): void {
     const cartStr = localStorage.getItem('cart');
-    const products: Product[] = cartStr ? JSON.parse(cartStr) : [];
+    const raw: any[] = cartStr ? JSON.parse(cartStr) : [];
+    const products: Product[] = raw.map(p => ({
+      ...p,
+      images: p.images ?? (p.image ? [p.image] : [])
+    }));
     this.items = products.map(p => ({ ...p, quantity: 1 }));
   }
 

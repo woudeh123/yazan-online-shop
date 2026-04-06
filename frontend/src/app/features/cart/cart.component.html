@@ -15,7 +15,7 @@
     <div class="cart__items">
       <div *ngFor="let item of items" class="cart-item">
         <div class="cart-item__img">
-          <img [src]="item.image" [alt]="item.name" />
+          <img [src]="item.images[0]" [alt]="item.name" />
         </div>
         <div class="cart-item__info">
           <h4 class="cart-item__name">{{ item.name }}</h4>

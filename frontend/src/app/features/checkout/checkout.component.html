@@ -124,7 +124,7 @@
 
       <div class="summary-card__items">
         <div *ngFor="let item of items" class="summary-item">
-          <img [src]="item.images?.[0]" [alt]="item.name" class="summary-item__img" />
+          <img [src]="item.images[0]" [alt]="item.name" class="summary-item__img" />
           <div class="summary-item__info">
             <span class="summary-item__name">{{ item.name }}</span>
             <span class="summary-item__price">{{ formatPrice(item.price) }}</span>
