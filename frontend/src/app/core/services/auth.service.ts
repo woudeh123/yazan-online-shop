@@ -137,7 +137,7 @@ export class AuthService {
       const cognitoUser = this.userPool.getCurrentUser();
       if (!cognitoUser) return resolve(null);
 
-      cognitoUser.getSession((err, session) => {
+      cognitoUser.getSession((err: Error | null, session: CognitoUserSession | null) => {
         if (err || !session || !session.isValid()) {
           this.currentUserSubject.next(null);
           return resolve(null);
