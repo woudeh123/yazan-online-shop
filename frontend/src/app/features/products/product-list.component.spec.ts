@@ -14,7 +14,7 @@ describe('ProductListComponent', () => {
       id: '1',
       name: 'Test Product 1',
       price: 99.99,
-      image: 'test-image-1.jpg',
+      images: ['test-image-1.jpg'],
       description: 'Test Description 1',
       category: 'Test'
     },
@@ -22,7 +22,7 @@ describe('ProductListComponent', () => {
       id: '2',
       name: 'Test Product 2',
       price: 149.99,
-      image: 'test-image-2.jpg',
+      images: ['test-image-2.jpg'],
       description: 'Test Description 2',
       category: 'Test'
     }
@@ -64,7 +64,7 @@ describe('ProductListComponent', () => {
 
       component.ngOnInit();
 
-      expect(component.error).toBe('Failed to load products');
+      expect(component.error).toBe('Produkte konnten nicht geladen werden.');
       expect(component.loading).toBe(false);
       expect(console.error).toHaveBeenCalledWith('Error loading products:', error);
     });
@@ -86,49 +86,50 @@ describe('ProductListComponent', () => {
     });
 
     it('should add product to cart in localStorage', () => {
-      spyOn(window, 'alert');
       const product = mockProducts[0];
+      spyOn(component.addedToCart, 'emit');
 
       component.addToCart(product);
 
       const cart = JSON.parse(localStorage.getItem('cart') || '[]');
       expect(cart.length).toBe(1);
-      expect(cart[0]).toEqual(product);
-      expect(window.alert).toHaveBeenCalledWith(jasmine.stringContaining('wurde zum Warenkorb hinzugefügt'));
+      expect(cart[0].id).toEqual(product.id);
+      expect(component.addedToCart.emit).toHaveBeenCalled();
     });
 
     it('should not add duplicate product to cart', () => {
-      spyOn(window, 'alert');
       const product = mockProducts[0];
+      spyOn(component.addedToCart, 'emit');
 
       component.addToCart(product);
       component.addToCart(product);
 
       const cart = JSON.parse(localStorage.getItem('cart') || '[]');
       expect(cart.length).toBe(1);
-      expect(window.alert).toHaveBeenCalledWith(jasmine.stringContaining('ist bereits im Warenkorb'));
+      expect(component.addedToCart.emit).toHaveBeenCalledTimes(1);
     });
 
-    it('should multiple different products to cart', () => {
-      spyOn(window, 'alert');
+    it('should add multiple different products to cart', () => {
+      spyOn(component.addedToCart, 'emit');
 
       component.addToCart(mockProducts[0]);
       component.addToCart(mockProducts[1]);
 
       const cart = JSON.parse(localStorage.getItem('cart') || '[]');
       expect(cart.length).toBe(2);
+      expect(component.addedToCart.emit).toHaveBeenCalledTimes(2);
     });
   });
 
-  describe('currencyFormat', () => {
+  describe('formatPrice', () => {
     it('should format number as EUR currency', () => {
-      const result = component.currencyFormat(99.99);
+      const result = component.formatPrice(99.99);
       expect(result).toContain('99,99');
       expect(result).toContain('€');
     });
 
     it('should handle large numbers', () => {
-      const result = component.currencyFormat(1299.99);
+      const result = component.formatPrice(1299.99);
       expect(result).toContain('1.299,99');
     });
   });
