@@ -115,7 +115,12 @@
       </div>
     </div>
     <div class="footer__bottom">
-      <p>&copy; 2026 OUDEH. Alle Rechte vorbehalten. · <a (click)="navigate('admin')" style="cursor:pointer; color: inherit; opacity: 0.5">Admin</a></p>
+      <p>
+        &copy; 2026 OUDEH. Alle Rechte vorbehalten.
+        <ng-container *ngIf="auth.isAdmin">
+          · <a (click)="navigate('admin')" style="cursor:pointer; color: inherit; opacity: 0.5">Admin</a>
+        </ng-container>
+      </p>
     </div>
   </footer>
 
