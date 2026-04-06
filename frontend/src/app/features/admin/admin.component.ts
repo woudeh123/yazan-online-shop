@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ProductService } from '../../core/services/product.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
@@ -120,9 +121,11 @@ export class AdminComponent implements OnInit, OnDestroy {
         next: () => { this.saving = false; this.resetForm(); this.loadProducts(); },
         error: () => { this.saving = false; this.formError = 'Fehler beim Speichern.'; }
       });
-    } catch {
+    } catch (err) {
       this.saving = false;
-      this.formError = 'Fehler beim Hochladen der Bilder.';
+      this.formError = err instanceof HttpErrorResponse && err.status === 403
+        ? 'Keine Berechtigung. Bitte ab- und wieder anmelden.'
+        : 'Fehler beim Hochladen der Bilder.';
     }
   }
 
@@ -159,9 +162,11 @@ export class AdminComponent implements OnInit, OnDestroy {
         next: () => { this.saving = false; this.resetForm(); this.loadProducts(); },
         error: () => { this.saving = false; this.formError = 'Fehler beim Speichern.'; }
       });
-    } catch {
+    } catch (err) {
       this.saving = false;
-      this.formError = 'Fehler beim Hochladen der Bilder.';
+      this.formError = err instanceof HttpErrorResponse && err.status === 403
+        ? 'Keine Berechtigung. Bitte ab- und wieder anmelden.'
+        : 'Fehler beim Hochladen der Bilder.';
     }
   }
 
