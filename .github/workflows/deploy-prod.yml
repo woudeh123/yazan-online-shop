@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install poetry
-          cd backend && poetry install --no-root
+          cd backend && poetry install --no-root --extras dev
 
       - name: Run tests
         run: cd backend && poetry run pytest tests/ -v
@@ -118,16 +118,33 @@ jobs:
 
       - name: Inject environment values
         run: |
-          cat > frontend/src/environments/environment.prod.ts << EOF
+          API_URL="${{ needs.deploy-backend.outputs.api-url }}"
+          # Ensure API URL has https:// protocol prefix
+          if [[ -n "$API_URL" && ! "$API_URL" =~ ^https?:// ]]; then
+            API_URL="https://$API_URL"
+          fi
+          # Validate URL format
+          if [[ -z "$API_URL" || ! "$API_URL" =~ ^https?://[a-zA-Z0-9] ]]; then
+            echo "::error::Invalid API URL: $API_URL"
+            exit 1
+          fi
+          cat > frontend/src/environments/environment.prod.ts << 'EOF'
           export const environment = {
             production: true,
-            apiUrl: '${{ needs.deploy-backend.outputs.api-url }}',
-            cognitoUserPoolId: '${{ needs.deploy-backend.outputs.user-pool-id }}',
-            cognitoClientId: '${{ needs.deploy-backend.outputs.user-pool-client-id }}',
-            cognitoRegion: '${{ env.AWS_REGION }}',
-            paypalClientId: '${{ secrets.PAYPAL_CLIENT_ID_PROD }}'
+            apiUrl: 'INJECT_API_URL',
+            cognitoUserPoolId: 'INJECT_USER_POOL_ID',
+            cognitoClientId: 'INJECT_CLIENT_ID',
+            cognitoRegion: 'INJECT_REGION',
+            paypalClientId: 'INJECT_PAYPAL_CLIENT_ID'
           };
           EOF
+          sed -i "s|INJECT_API_URL|${API_URL}|g" frontend/src/environments/environment.prod.ts
+          sed -i "s|INJECT_USER_POOL_ID|${{ needs.deploy-backend.outputs.user-pool-id }}|g" frontend/src/environments/environment.prod.ts
+          sed -i "s|INJECT_CLIENT_ID|${{ needs.deploy-backend.outputs.user-pool-client-id }}|g" frontend/src/environments/environment.prod.ts
+          sed -i "s|INJECT_REGION|${{ env.AWS_REGION }}|g" frontend/src/environments/environment.prod.ts
+          sed -i "s|INJECT_PAYPAL_CLIENT_ID|${{ secrets.PAYPAL_CLIENT_ID_PROD }}|g" frontend/src/environments/environment.prod.ts
+          echo "Generated environment.prod.ts:"
+          cat frontend/src/environments/environment.prod.ts
 
       - name: Build Angular (prod)
         run: npx ng build --configuration=production

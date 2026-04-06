@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, retry, timer } from 'rxjs';
 import { Product } from '../../shared/models/product.model';
 import { environment } from '../../../environments/environment';
 
@@ -13,11 +13,15 @@ export class ProductService {
   constructor(private http: HttpClient) {}
 
   getProducts(): Observable<Product[]> {
-    return this.http.get<Product[]>(this.apiUrl);
+    return this.http.get<Product[]>(this.apiUrl).pipe(
+      retry({ count: 2, delay: (_, retryCount) => timer((retryCount + 1) * 1000) })
+    );
   }
 
   getProductById(id: string): Observable<Product> {
-    return this.http.get<Product>(`${this.apiUrl}/${id}`);
+    return this.http.get<Product>(`${this.apiUrl}/${id}`).pipe(
+      retry({ count: 2, delay: (_, retryCount) => timer((retryCount + 1) * 1000) })
+    );
   }
 
   addProduct(product: Omit<Product, 'id'>): Observable<Product> {
