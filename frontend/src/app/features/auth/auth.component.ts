@@ -1,4 +1,5 @@
 import { Component, Output, EventEmitter } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -19,7 +20,7 @@ export class AuthComponent {
   loading = false;
   successMessage = '';
 
-  constructor(private auth: AuthService) {}
+  constructor(private auth: AuthService, private router: Router) {}
 
   async onLogin(): Promise<void> {
     if (!this.email.trim() || !this.password.trim()) {
@@ -32,7 +33,12 @@ export class AuthComponent {
 
     try {
       await this.auth.signIn(this.email.trim(), this.password);
-      this.loggedIn.emit();
+      const user = this.auth.currentUser;
+      if (user?.groups?.includes('admin')) {
+        await this.router.navigate(['/admin']);
+      } else {
+        await this.router.navigate(['/products']);
+      }
     } catch (err: any) {
       if (err.code === 'UserNotConfirmedException') {
         this.mode = 'confirm';
