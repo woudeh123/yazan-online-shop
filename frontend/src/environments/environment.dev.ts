@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiUrl: 'DEV_API_URL_PLACEHOLDER',
+  apiUrl: 'https://5yttrhiao3.execute-api.eu-central-1.amazonaws.com/dev',
   cognitoUserPoolId: 'DEV_USER_POOL_ID_PLACEHOLDER',
   cognitoClientId: 'DEV_CLIENT_ID_PLACEHOLDER',
   cognitoRegion: 'eu-central-1',
