@@ -1,4 +1,5 @@
 import { Component, OnInit, Output, EventEmitter } from '@angular/core';
+import { Router } from '@angular/router';
 import { Product } from '../../shared/models/product.model';
 
 interface CartItem extends Product {
@@ -17,6 +18,8 @@ export class CartComponent implements OnInit {
   @Output() cartChanged = new EventEmitter<void>();
 
   items: CartItem[] = [];
+
+  constructor(private router: Router) {}
 
   ngOnInit(): void {
     this.loadCart();
@@ -57,11 +60,11 @@ export class CartComponent implements OnInit {
   }
 
   checkout(): void {
-    this.goToCheckout.emit();
+    this.router.navigate(['/checkout']);
   }
 
   continueShopping(): void {
-    this.goToProducts.emit();
+    this.router.navigate(['/products']);
   }
 
   private saveCart(): void {
