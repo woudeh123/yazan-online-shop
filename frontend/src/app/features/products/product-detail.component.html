@@ -1,0 +1,71 @@
+<div class="detail">
+
+  <!-- Loading -->
+  <div *ngIf="loading" class="detail__loading">
+    <div class="spinner"></div>
+    <p>Produkt wird geladen ...</p>
+  </div>
+
+  <!-- Error -->
+  <div *ngIf="error && !loading" class="detail__error">
+    <p>{{ error }}</p>
+    <button (click)="goBack()" class="btn btn--outline btn--sm">Zurück</button>
+  </div>
+
+  <!-- Product -->
+  <div *ngIf="product && !loading" class="detail__content">
+
+    <button (click)="goBack()" class="detail__back btn btn--outline btn--sm">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Alle Laptops
+    </button>
+
+    <div class="detail__layout">
+
+      <!-- Gallery -->
+      <div class="gallery">
+        <div class="gallery__main">
+          <img [src]="product.images[selectedImageIndex]" [alt]="product.name" />
+          <button *ngIf="product.images.length > 1" (click)="prevImage()" class="gallery__nav gallery__nav--prev" aria-label="Vorheriges Bild">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button *ngIf="product.images.length > 1" (click)="nextImage()" class="gallery__nav gallery__nav--next" aria-label="Nächstes Bild">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div *ngIf="product.images.length > 1" class="gallery__thumbs">
+          <button
+            *ngFor="let img of product.images; let i = index"
+            (click)="selectImage(i)"
+            class="gallery__thumb"
+            [class.gallery__thumb--active]="i === selectedImageIndex"
+          >
+            <img [src]="img" [alt]="product.name + ' Bild ' + (i + 1)" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Info -->
+      <div class="detail__info">
+        <span *ngIf="product.category" class="detail__category">{{ product.category }}</span>
+        <h1 class="detail__title">{{ product.name }}</h1>
+        <div class="detail__price">
+          <span class="detail__price-value">{{ formatPrice(product.price) }}</span>
+          <span class="detail__price-vat">inkl. MwSt.</span>
+        </div>
+        <p class="detail__desc">{{ product.description }}</p>
+        <button
+          (click)="addToCart()"
+          class="btn btn--primary btn--lg"
+          [class.btn--added]="isInCart()"
+          [disabled]="isInCart()"
+        >
+          <svg *ngIf="!isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+          <svg *ngIf="isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+          {{ isInCart() ? 'Im Warenkorb' : 'In den Warenkorb' }}
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ProductService } from '../../core/services/product.service';
@@ -19,7 +20,11 @@ export class ProductListComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
-  constructor(private productService: ProductService) { }
+  constructor(private productService: ProductService, private router: Router) { }
+
+  viewProduct(id: string): void {
+    this.router.navigate(['/products', id]);
+  }
 
   ngOnInit(): void {
     this.loadProducts();

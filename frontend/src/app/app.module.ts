@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppComponent } from './app.component';
 import { ProductListComponent } from './features/products/product-list.component';
+import { ProductDetailComponent } from './features/products/product-detail.component';
 import { CartComponent } from './features/cart/cart.component';
 import { CheckoutComponent } from './features/checkout/checkout.component';
 import { LegalComponent } from './features/legal/legal.component';
@@ -19,6 +20,7 @@ import { AuthGuard } from './auth.guard';
   declarations: [
     AppComponent,
     ProductListComponent,
+    ProductDetailComponent,
     CartComponent,
     CheckoutComponent,
     LegalComponent,
