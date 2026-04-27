@@ -23,6 +23,6 @@ stack_name = "yazan-shop-prod"
 region = "eu-central-1"
 confirm_changeset = false
 capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
-parameter_overrides = "Environment=prod PayPalMode=live FrontendDomain=PLACEHOLDER PayPalClientId=PLACEHOLDER PayPalClientSecret=PLACEHOLDER"
+parameter_overrides = "Environment=prod PayPalMode=live FrontendDomain=d3iirulrdfvfxx.cloudfront.net PayPalClientId=PLACEHOLDER PayPalClientSecret=PLACEHOLDER"
 s3_bucket = "yazan-shop"
 s3_prefix = "yazan-shop-prod"
