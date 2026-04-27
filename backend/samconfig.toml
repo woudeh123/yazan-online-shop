@@ -18,11 +18,11 @@ parameter_overrides = "Environment=dev PayPalMode=sandbox FrontendDomain=https:/
 s3_bucket = "yazan-shop"
 s3_prefix = "yazan-shop-dev"
 
-[prod.deploy.parameters]
+[prod.deploy.parameters]    
 stack_name = "yazan-shop-prod"
 region = "eu-central-1"
 confirm_changeset = false
 capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
-parameter_overrides = "Environment=prod PayPalMode=live FrontendDomain=d3iirulrdfvfxx.cloudfront.net PayPalClientId=PLACEHOLDER PayPalClientSecret=PLACEHOLDER"
+parameter_overrides = "Environment=prod PayPalMode=live FrontendDomain=https://d3iirulrdfvfxx.cloudfront.net PayPalClientId=PLACEHOLDER PayPalClientSecret=PLACEHOLDER"
 s3_bucket = "yazan-shop"
 s3_prefix = "yazan-shop-prod"
