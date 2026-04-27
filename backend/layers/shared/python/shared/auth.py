@@ -42,7 +42,10 @@ def get_user_groups(event: dict) -> list[str]:
             if isinstance(parsed, list):
                 return [str(g).strip() for g in parsed if str(g).strip()]
         except (json.JSONDecodeError, ValueError):
-            pass
+            # HTTP API JWT authorizer often passes [admin] without quotes —
+            # strip brackets and split by comma
+            stripped = groups_str.strip("[]")
+            return [g.strip() for g in stripped.split(",") if g.strip()]
 
     # Standard case: comma-separated string "admin" or "admin,users"
     return [g.strip() for g in groups_str.split(",") if g.strip()]
