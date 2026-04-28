@@ -14,6 +14,7 @@ from shared.response import error, parse_body, success
 
 sfn = boto3.client("stepfunctions")
 ORDER_WORKFLOW_ARN = os.environ.get("ORDER_WORKFLOW_ARN", "")
+ENVIRONMENT = os.environ.get("ENVIRONMENT", "dev")
 
 
 class DecimalEncoder(json.JSONEncoder):
@@ -36,6 +37,11 @@ def handler(event, context):
     customer = body.get("customer", {})
     payment_method = body.get("paymentMethod", "paypal")
     paypal_order_id = body.get("paypalOrderId")
+
+    if payment_method == "mock":
+        if ENVIRONMENT == "prod":
+            return error("Mock payments are not allowed in production", 403)
+        paypal_order_id = f"MOCK-{uuid.uuid4()}"
 
     if not items:
         return error("Order must contain at least one item")

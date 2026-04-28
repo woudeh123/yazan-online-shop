@@ -23,6 +23,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
 
   items: CartItem[] = [];
   paymentMethod: 'paypal' | 'bank' = 'paypal';
+  mockPayEnabled = environment.enableMockPay === true;
   paypalLoaded = false;
   paypalRendered = false;
   paypalScriptLoaded = false;
@@ -128,6 +129,29 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
       error: () => {
         this.processing = false;
         this.orderError = 'Bestellung konnte nicht aufgegeben werden. Bitte versuche es erneut.';
+      }
+    });
+  }
+
+  placeMockOrder(): void {
+    if (!this.mockPayEnabled || !this.isFormValid || this.processing) return;
+    this.processing = true;
+    this.orderError = '';
+
+    this.orderService.createOrder({
+      items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
+      customer: { ...this.customer },
+      paymentMethod: 'mock'
+    }).subscribe({
+      next: () => {
+        this.processing = false;
+        this.orderSuccess = true;
+        localStorage.removeItem('cart');
+        this.orderPlaced.emit();
+      },
+      error: () => {
+        this.processing = false;
+        this.orderError = 'Mock-Bestellung fehlgeschlagen.';
       }
     });
   }

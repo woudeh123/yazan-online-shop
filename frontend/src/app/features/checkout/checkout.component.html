@@ -175,6 +175,15 @@
         Bestellung abschicken
       </button>
 
+      <!-- Dev-only: Mock-Zahlung um Step Function & Lambdas zu testen -->
+      <button *ngIf="mockPayEnabled"
+              class="btn btn--full"
+              style="margin-top: 0.75rem; background:#fde68a; color:#92400e; border:1px dashed #b45309;"
+              [disabled]="!isFormValid || processing"
+              (click)="placeMockOrder()">
+        Test-Zahlung (Mock, Dev only)
+      </button>
+
       <p class="summary-card__hint">
         Mit deiner Bestellung akzeptierst du unsere
         <a href="#">AGB</a> und <a href="#">Datenschutzerklärung</a>.

@@ -4,5 +4,6 @@ export const environment = {
   cognitoUserPoolId: 'eu-central-1_PLACEHOLDER',
   cognitoClientId: 'PLACEHOLDER',
   cognitoRegion: 'eu-central-1',
-  paypalClientId: 'AZqbPUHWVtvo6o_W9Cm7D8UkkrR4_obBb2KtaY3wS6OxJcBGbLPKcR5mlVYNg67LGdZmLDoA42GQ0VrK'
+  paypalClientId: 'AZqbPUHWVtvo6o_W9Cm7D8UkkrR4_obBb2KtaY3wS6OxJcBGbLPKcR5mlVYNg67LGdZmLDoA42GQ0VrK',
+  enableMockPay: true
 };
