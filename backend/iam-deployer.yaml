@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Yazan Shop - IAM policies for the github-deployer user used by CI/CD (deployed manually, separate from app stacks)
+
+Parameters:
+  DeployerUserName:
+    Type: String
+    Default: github-deployer
+    Description: Existing IAM user that GitHub Actions authenticates as.
+
+Resources:
+  # Permissions to manage CloudWatch LogGroups for the Step Functions workflow.
+  # Required because template.yaml provisions OrderWorkflowLogGroup and
+  # the deployer needs to create/update/delete it during sam deploy.
+  StepFunctionsLogGroupManagement:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: yazan-shop-deployer-logs
+      Description: CloudWatch Logs permissions for SAM deploys
+      Users:
+        - !Ref DeployerUserName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:DeleteLogGroup
+              - logs:DescribeLogGroups
+              - logs:PutRetentionPolicy
+              - logs:TagResource
+              - logs:UntagResource
+              - logs:ListTagsForResource
+              - logs:TagLogGroup
+              - logs:UntagLogGroup
+            Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/vendedlogs/states/yazan-shop-order-workflow-*'
+
+Outputs:
+  PolicyArn:
+    Description: ARN of the managed policy attached to the deployer user
+    Value: !Ref StepFunctionsLogGroupManagement
