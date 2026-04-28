@@ -502,6 +502,12 @@ Resources:
   # ============================================================================
   # STEP FUNCTIONS: ORDER WORKFLOW
   # ============================================================================
+  OrderWorkflowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/vendedlogs/states/yazan-shop-order-workflow-${Environment}'
+      RetentionInDays: 14
+
   OrderWorkflowRole:
     Type: AWS::IAM::Role
     Properties:
@@ -524,6 +530,21 @@ Resources:
                   - !GetAtt CreateOrderRecordFunction.Arn
                   - !GetAtt UpdateInventoryFunction.Arn
                   - !GetAtt SendConfirmationFunction.Arn
+        - PolicyName: WorkflowLogging
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogDelivery
+                  - logs:GetLogDelivery
+                  - logs:UpdateLogDelivery
+                  - logs:DeleteLogDelivery
+                  - logs:ListLogDeliveries
+                  - logs:PutResourcePolicy
+                  - logs:DescribeResourcePolicies
+                  - logs:DescribeLogGroups
+                Resource: '*'
 
   OrderWorkflowStateMachine:
     Type: AWS::StepFunctions::StateMachine
@@ -531,6 +552,12 @@ Resources:
       StateMachineType: EXPRESS
       StateMachineName: !Sub 'yazan-shop-order-workflow-${Environment}'
       RoleArn: !GetAtt OrderWorkflowRole.Arn
+      LoggingConfiguration:
+        Level: ALL
+        IncludeExecutionData: true
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt OrderWorkflowLogGroup.Arn
       DefinitionString: !Sub |
         {
           "Comment": "Yazan Shop - Order Processing Workflow",
