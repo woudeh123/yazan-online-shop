@@ -40,6 +40,10 @@
           <label for="admin-category">Kategorie</label>
           <input id="admin-category" name="productCategory" type="text" [(ngModel)]="formCategory" placeholder="z. B. Gaming, Business, Apple" class="admin__input">
         </div>
+        <div class="admin__field">
+          <label for="admin-stock">Lagerbestand</label>
+          <input id="admin-stock" name="productStock" type="number" [(ngModel)]="formStock" placeholder="z. B. 10" class="admin__input" min="0" step="1">
+        </div>
 
         <!-- Image Upload -->
         <div class="admin__field">
@@ -99,6 +103,7 @@
               <th>Name</th>
               <th>Kategorie</th>
               <th>Preis</th>
+              <th>Lager</th>
               <th>Aktionen</th>
             </tr>
           </thead>
@@ -113,6 +118,7 @@
               </td>
               <td><span class="admin__category">{{ product.category || '–' }}</span></td>
               <td class="admin__price">{{ formatPrice(product.price) }}</td>
+              <td>{{ product.stock ?? 0 }}</td>
               <td>
                 <div class="admin__actions">
                   <button (click)="startEdit(product)" class="admin__btn admin__btn--small" title="Bearbeiten">

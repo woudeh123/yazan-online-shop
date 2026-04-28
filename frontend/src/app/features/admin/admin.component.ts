@@ -22,6 +22,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   // Form fields
   formName = '';
   formPrice: number | null = null;
+  formStock: number | null = null;
   formDescription = '';
   formCategory = '';
   formError = '';
@@ -54,6 +55,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   resetForm(): void {
     this.formName = '';
     this.formPrice = null;
+    this.formStock = null;
     this.formDescription = '';
     this.formCategory = '';
     this.formError = '';
@@ -116,7 +118,8 @@ export class AdminComponent implements OnInit, OnDestroy {
         price: this.formPrice!,
         images,
         description: this.formDescription.trim(),
-        category: this.formCategory.trim()
+        category: this.formCategory.trim(),
+        stock: this.formStock ?? 0
       }).subscribe({
         next: () => { this.saving = false; this.resetForm(); this.loadProducts(); },
         error: () => { this.saving = false; this.formError = 'Fehler beim Speichern.'; }
@@ -133,6 +136,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.editingProduct = product;
     this.formName = product.name;
     this.formPrice = product.price;
+    this.formStock = product.stock ?? 0;
     this.formDescription = product.description;
     this.formCategory = product.category || '';
     this.formError = '';
@@ -157,7 +161,8 @@ export class AdminComponent implements OnInit, OnDestroy {
         price: this.formPrice!,
         images,
         description: this.formDescription.trim(),
-        category: this.formCategory.trim()
+        category: this.formCategory.trim(),
+        stock: this.formStock ?? 0
       }).subscribe({
         next: () => { this.saving = false; this.resetForm(); this.loadProducts(); },
         error: () => { this.saving = false; this.formError = 'Fehler beim Speichern.'; }

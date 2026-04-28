@@ -24,6 +24,7 @@ def handler(event, context):
     price = body.get("price")
     description = body.get("description", "").strip()
     category = body.get("category", "").strip()
+    stock = body.get("stock")
 
     # Accept images as a list (new) or single image string (legacy)
     raw_images = body.get("images", body.get("image", []))
@@ -44,21 +45,28 @@ def handler(event, context):
         if not existing:
             return error("Product not found", 404)
 
+        update_expr = (
+            "SET #n = :name, price = :price, images = :images, "
+            "description = :desc, category = :cat, updatedAt = :updated"
+        )
+        expr_values = {
+            ":name": name,
+            ":price": Decimal(str(price)),
+            ":images": images,
+            ":desc": description,
+            ":cat": category,
+            ":updated": datetime.now(timezone.utc).isoformat(),
+        }
+
+        if stock is not None:
+            update_expr += ", stock = :stock"
+            expr_values[":stock"] = int(stock)
+
         table.update_item(
             Key={"id": product_id},
-            UpdateExpression=(
-                "SET #n = :name, price = :price, images = :images, "
-                "description = :desc, category = :cat, updatedAt = :updated"
-            ),
+            UpdateExpression=update_expr,
             ExpressionAttributeNames={"#n": "name"},
-            ExpressionAttributeValues={
-                ":name": name,
-                ":price": Decimal(str(price)),
-                ":images": images,
-                ":desc": description,
-                ":cat": category,
-                ":updated": datetime.now(timezone.utc).isoformat(),
-            },
+            ExpressionAttributeValues=expr_values,
         )
 
         updated = {
@@ -69,6 +77,8 @@ def handler(event, context):
             "description": description,
             "category": category,
         }
+        if stock is not None:
+            updated["stock"] = int(stock)
         return success(updated)
     except Exception as e:
         print(f"Error updating product: {e}")
