@@ -7,6 +7,7 @@ import requests
 PAYPAL_MODE = os.environ.get("PAYPAL_MODE", "sandbox")
 PAYPAL_CLIENT_ID = os.environ.get("PAYPAL_CLIENT_ID", "")
 PAYPAL_CLIENT_SECRET = os.environ.get("PAYPAL_CLIENT_SECRET", "")
+ENVIRONMENT = os.environ.get("ENVIRONMENT", "dev")
 
 PAYPAL_BASE = (
     "https://api-m.paypal.com"
@@ -33,6 +34,16 @@ def handler(event, context):
 
     if not paypal_order_id:
         raise ValueError("paypalOrderId is required")
+
+    # Mock payments — only on non-prod stacks, skip real PayPal call
+    if paypal_order_id.startswith("MOCK-") and ENVIRONMENT != "prod":
+        return {
+            "paypalOrderId": paypal_order_id,
+            "paypalStatus": "COMPLETED",
+            "captureId": f"MOCK-CAPTURE-{paypal_order_id}",
+            "verified": True,
+            "mock": True,
+        }
 
     token = _get_access_token()
     resp = requests.get(
