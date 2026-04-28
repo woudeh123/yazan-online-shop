@@ -21,6 +21,7 @@ def handler(event, context):
     price = body.get("price")
     description = body.get("description", "").strip()
     category = body.get("category", "").strip()
+    stock = body.get("stock", 0)
 
     # Accept images as a list (new) or single image string (legacy)
     raw_images = body.get("images", body.get("image", []))
@@ -44,6 +45,7 @@ def handler(event, context):
         "images": images,
         "description": description,
         "category": category,
+        "stock": int(stock),
         "createdAt": datetime.now(timezone.utc).isoformat(),
         "updatedAt": datetime.now(timezone.utc).isoformat(),
     }
