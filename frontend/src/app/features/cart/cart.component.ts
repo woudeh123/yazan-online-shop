@@ -45,7 +45,7 @@ export class CartComponent implements OnInit {
   }
 
   get shipping(): number {
-    return this.subtotal >= 500 ? 0 : 9.99;
+    return 0;
   }
 
   get total(): number {

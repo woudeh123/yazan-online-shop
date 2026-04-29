@@ -1,4 +1,5 @@
 import { Component, OnInit, AfterViewChecked, Output, EventEmitter, ElementRef, ViewChild, NgZone } from '@angular/core';
+import { Router } from '@angular/router';
 import { Product } from '../../shared/models/product.model';
 import { PaypalService } from '../../core/services/paypal.service';
 import { OrderService } from '../../core/services/order.service';
@@ -30,6 +31,11 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   orderError = '';
   processing = false;
 
+  confirmedOrderId = '';
+  confirmedTotal = 0;
+  confirmedEmail = '';
+  confirmedPaymentMethod: 'paypal' | 'bank' = 'paypal';
+
   customer = {
     name: '',
     email: '',
@@ -40,9 +46,14 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
 
   constructor(
     private ngZone: NgZone,
+    private router: Router,
     private paypalService: PaypalService,
     private orderService: OrderService
   ) {}
+
+  goToProducts(): void {
+    this.router.navigate(['/products']);
+  }
 
   ngOnInit(): void {
     this.loadCart();
@@ -78,7 +89,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   }
 
   get shipping(): number {
-    return this.subtotal >= 500 ? 0 : 9.99;
+    return 0;
   }
 
   get total(): number {
@@ -114,13 +125,20 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     this.processing = true;
     this.orderError = '';
 
+    const orderTotal = this.total;
+    const orderEmail = this.customer.email;
+
     this.orderService.createOrder({
       items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
       customer: { ...this.customer },
       paymentMethod: 'bank_transfer'
     }).subscribe({
-      next: () => {
+      next: (res: any) => {
         this.processing = false;
+        this.confirmedOrderId = res?.orderId || '';
+        this.confirmedTotal = orderTotal;
+        this.confirmedEmail = orderEmail;
+        this.confirmedPaymentMethod = 'bank';
         this.orderSuccess = true;
         localStorage.removeItem('cart');
         this.orderPlaced.emit();
@@ -191,13 +209,26 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
       },
       onApprove: (data: any) => {
         const orderId = (this as any)._pendingOrderId;
+        const orderTotal = this.total;
+        const orderEmail = this.customer.email;
         return this.paypalService.captureOrder(orderId, data.orderID)
           .toPromise()
           .then(() => {
             this.ngZone.run(() => {
+              this.confirmedOrderId = orderId;
+              this.confirmedTotal = orderTotal;
+              this.confirmedEmail = orderEmail;
+              this.confirmedPaymentMethod = 'paypal';
               this.orderSuccess = true;
+              this.orderError = '';
               localStorage.removeItem('cart');
               this.orderPlaced.emit();
+            });
+          })
+          .catch((err: any) => {
+            this.ngZone.run(() => {
+              console.error('PayPal capture error:', err);
+              this.orderError = 'Die Zahlung konnte nicht abgeschlossen werden. Falls dein Konto belastet wurde, melde dich bitte unter wael.oudeh98@gmail.com.';
             });
           });
       },
@@ -205,6 +236,11 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         this.ngZone.run(() => {
           console.error('PayPal error:', err);
           this.orderError = 'PayPal-Zahlung fehlgeschlagen. Bitte versuche es erneut.';
+        });
+      },
+      onCancel: () => {
+        this.ngZone.run(() => {
+          this.orderError = 'Die Zahlung wurde abgebrochen. Du kannst es jederzeit erneut versuchen.';
         });
       }
     }).render(this.paypalButtonContainer.nativeElement);

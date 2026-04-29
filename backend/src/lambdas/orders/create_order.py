@@ -73,7 +73,7 @@ def handler(event, context):
             }
         )
 
-    shipping = Decimal("0") if subtotal >= 500 else Decimal("9.99")
+    shipping = Decimal("0")
     total = subtotal + shipping
 
     order_id = str(uuid.uuid4())

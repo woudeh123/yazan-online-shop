@@ -37,12 +37,7 @@
       </div>
       <div class="summary__row">
         <span>Versand</span>
-        <span [class.summary__free]="shipping === 0">
-          {{ shipping === 0 ? 'Kostenlos' : formatPrice(shipping) }}
-        </span>
-      </div>
-      <div *ngIf="shipping > 0" class="summary__hint">
-        Noch {{ formatPrice(500 - subtotal) }} bis zum kostenlosen Versand.
+        <span class="summary__free">Kostenlos</span>
       </div>
       <div class="summary__divider"></div>
       <div class="summary__row summary__row--total">

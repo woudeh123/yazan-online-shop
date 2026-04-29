@@ -469,9 +469,14 @@ Resources:
       FunctionName: !Sub 'yazan-shop-paypal-capture-${Environment}'
       Handler: paypal_capture.handler
       CodeUri: src/lambdas/paypal/
+      Environment:
+        Variables:
+          ORDER_WORKFLOW_ARN: !Ref OrderWorkflowStateMachine
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt OrderWorkflowStateMachine.Name
       Events:
         Api:
           Type: HttpApi
