@@ -1,14 +1,27 @@
 """Capture a PayPal order after user approval."""
 
+import json
 import os
 from datetime import datetime, timezone
+from decimal import Decimal
 
+import boto3
 import requests
 from boto3.dynamodb.conditions import Key
 
 from shared.auth import get_user_id
 from shared.dynamodb import get_orders_table
 from shared.response import error, parse_body, success
+
+sfn = boto3.client("stepfunctions")
+ORDER_WORKFLOW_ARN = os.environ.get("ORDER_WORKFLOW_ARN", "")
+
+
+class _DecimalEncoder(json.JSONEncoder):
+    def default(self, o):
+        if isinstance(o, Decimal):
+            return float(o)
+        return super().default(o)
 
 
 def _get_paypal_base_url():
@@ -109,6 +122,31 @@ def handler(event, context):
                 ":now": now,
             },
         )
+
+        if capture_status == "COMPLETED" and ORDER_WORKFLOW_ARN:
+            workflow_input = {
+                "orderId": order_id,
+                "userId": user_id,
+                "items": db_order.get("items", []),
+                "customer": db_order.get("customer", {}),
+                "subtotal": db_order.get("subtotal", 0),
+                "shipping": db_order.get("shipping", 0),
+                "total": db_order.get("total", 0),
+                "paymentMethod": "paypal",
+                "paypalOrderId": paypal_order_id,
+                "paypalCaptureId": capture_id,
+                "paypalCaptureStatus": capture_status,
+                "userEmail": db_order.get("userEmail", ""),
+                "createdAt": db_order.get("createdAt", now),
+            }
+            try:
+                sfn.start_execution(
+                    stateMachineArn=ORDER_WORKFLOW_ARN,
+                    name=f"paypal-{order_id}",
+                    input=json.dumps(workflow_input, cls=_DecimalEncoder),
+                )
+            except Exception as e:
+                print(f"Failed to start order workflow for {order_id}: {e}")
 
         return success(
             {

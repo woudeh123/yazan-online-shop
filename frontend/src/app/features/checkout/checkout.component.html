@@ -1,7 +1,60 @@
-<div class="checkout">
+<!-- Success view -->
+<div *ngIf="orderSuccess" class="order-result order-result--success">
+  <div class="order-result__icon" aria-hidden="true">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 6L9 17l-5-5"/>
+    </svg>
+  </div>
+  <h1 class="order-result__title">Vielen Dank für deine Bestellung!</h1>
+
+  <p *ngIf="confirmedPaymentMethod === 'paypal'" class="order-result__lead">
+    Deine Zahlung war erfolgreich. Wir bearbeiten deine Bestellung und versenden sie schnellstmöglich –
+    in der Regel innerhalb von <strong>3–5 Werktagen</strong> per DHL.
+  </p>
+  <p *ngIf="confirmedPaymentMethod === 'bank'" class="order-result__lead">
+    Bitte überweise den Gesamtbetrag auf das im vorherigen Schritt angezeigte Konto.
+    Sobald deine Zahlung eingegangen ist, versenden wir deine Bestellung per DHL
+    (in der Regel <strong>3–5 Werktage</strong> nach Zahlungseingang).
+  </p>
+
+  <div class="order-result__details">
+    <div class="order-result__row" *ngIf="confirmedOrderId">
+      <span>Bestellnummer</span>
+      <strong>{{ confirmedOrderId }}</strong>
+    </div>
+    <div class="order-result__row">
+      <span>Gesamtbetrag</span>
+      <strong>{{ formatPrice(confirmedTotal) }}</strong>
+    </div>
+    <div class="order-result__row" *ngIf="confirmedEmail">
+      <span>Bestätigung an</span>
+      <strong>{{ confirmedEmail }}</strong>
+    </div>
+  </div>
+
+  <p class="order-result__note">
+    Eine Bestellbestätigung wurde an deine E-Mail-Adresse gesendet. Schau auch in deinen Spam-Ordner.
+  </p>
+
+  <button class="btn btn--primary btn--full" (click)="goToProducts()">
+    Weiter shoppen
+  </button>
+</div>
+
+<div *ngIf="!orderSuccess" class="checkout">
 
   <!-- Left: Form -->
   <div class="checkout__form">
+
+    <!-- Error banner -->
+    <div *ngIf="orderError" class="checkout__error checkout__error--banner" role="alert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <p>{{ orderError }}</p>
+    </div>
 
     <!-- Customer Info -->
     <section class="section">
@@ -111,10 +164,6 @@
       </div>
     </section>
 
-    <!-- Error -->
-    <div *ngIf="orderError" class="checkout__error">
-      <p>{{ orderError }}</p>
-    </div>
   </div>
 
   <!-- Right: Order Summary -->
@@ -139,7 +188,7 @@
         </div>
         <div class="summary-row">
           <span>Versand</span>
-          <span>{{ shipping === 0 ? 'Kostenlos' : formatPrice(shipping) }}</span>
+          <span>Kostenlos</span>
         </div>
         <div class="summary-row summary-row--total">
           <span>Gesamt</span>

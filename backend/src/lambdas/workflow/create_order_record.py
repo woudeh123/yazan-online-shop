@@ -20,7 +20,7 @@ class DecimalEncoder(json.JSONEncoder):
 
 
 def handler(event, context):
-    """Write the order to the Orders table."""
+    """Upsert the order in the Orders table — preserves any pre-existing fields."""
     payload = event.get("Payload", event)
 
     user_id = payload["userId"]
@@ -31,9 +31,55 @@ def handler(event, context):
     total = Decimal(str(payload["total"]))
     payment_method = payload.get("paymentMethod", "paypal")
     paypal_order_id = payload.get("paypalOrderId")
+    paypal_capture_id = payload.get("paypalCaptureId")
+    paypal_capture_status = payload.get("paypalCaptureStatus")
 
     order_id = payload.get("orderId", str(uuid.uuid4()))
     now = datetime.now(timezone.utc).isoformat()
+    created_at = payload.get("createdAt", now)
+
+    update_expr_parts = [
+        "items = :items",
+        "customer = :customer",
+        "subtotal = :subtotal",
+        "shipping = :shipping",
+        "#total = :total",
+        "paymentMethod = :paymentMethod",
+        "paymentStatus = :paymentStatus",
+        "orderStatus = :orderStatus",
+        "userEmail = :userEmail",
+        "updatedAt = :updatedAt",
+        "createdAt = if_not_exists(createdAt, :createdAt)",
+    ]
+    expr_values = {
+        ":items": items,
+        ":customer": customer,
+        ":subtotal": subtotal,
+        ":shipping": shipping,
+        ":total": total,
+        ":paymentMethod": payment_method,
+        ":paymentStatus": "paid",
+        ":orderStatus": "confirmed",
+        ":userEmail": customer.get("email", ""),
+        ":updatedAt": now,
+        ":createdAt": created_at,
+    }
+    if paypal_order_id:
+        update_expr_parts.append("paypalOrderId = :paypalOrderId")
+        expr_values[":paypalOrderId"] = paypal_order_id
+    if paypal_capture_id:
+        update_expr_parts.append("paypalCaptureId = :paypalCaptureId")
+        expr_values[":paypalCaptureId"] = paypal_capture_id
+    if paypal_capture_status:
+        update_expr_parts.append("paypalCaptureStatus = :paypalCaptureStatus")
+        expr_values[":paypalCaptureStatus"] = paypal_capture_status
+
+    orders_table.update_item(
+        Key={"userId": user_id, "orderId": order_id},
+        UpdateExpression="SET " + ", ".join(update_expr_parts),
+        ExpressionAttributeNames={"#total": "total"},
+        ExpressionAttributeValues=expr_values,
+    )
 
     order = {
         "userId": user_id,
@@ -47,11 +93,11 @@ def handler(event, context):
         "paymentStatus": "paid",
         "orderStatus": "confirmed",
         "paypalOrderId": paypal_order_id,
+        "paypalCaptureId": paypal_capture_id,
+        "paypalCaptureStatus": paypal_capture_status,
         "userEmail": customer.get("email", ""),
-        "createdAt": now,
+        "createdAt": created_at,
         "updatedAt": now,
     }
-
-    orders_table.put_item(Item=order)
 
     return json.loads(json.dumps(order, cls=DecimalEncoder))
