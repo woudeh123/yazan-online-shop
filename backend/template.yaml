@@ -37,10 +37,6 @@ Globals:
         ENVIRONMENT: !Ref Environment
         PRODUCTS_TABLE: !Ref ProductsTable
         ORDERS_TABLE: !Ref OrdersTable
-        PAYPAL_CLIENT_ID: !Ref PayPalClientId
-        PAYPAL_CLIENT_SECRET: !Ref PayPalClientSecret
-        PAYPAL_MODE: !Ref PayPalMode
-        FRONTEND_DOMAIN: !Ref FrontendDomain
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
     Layers:
       - !Ref SharedLayer
@@ -450,6 +446,11 @@ Resources:
       FunctionName: !Sub 'yazan-shop-paypal-create-${Environment}'
       Handler: paypal_create.handler
       CodeUri: src/lambdas/paypal/
+      Environment:
+        Variables:
+          PAYPAL_CLIENT_ID: !Ref PayPalClientId
+          PAYPAL_CLIENT_SECRET: !Ref PayPalClientSecret
+          PAYPAL_MODE: !Ref PayPalMode
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
@@ -472,6 +473,9 @@ Resources:
       Environment:
         Variables:
           ORDER_WORKFLOW_ARN: !Ref OrderWorkflowStateMachine
+          PAYPAL_CLIENT_ID: !Ref PayPalClientId
+          PAYPAL_CLIENT_SECRET: !Ref PayPalClientSecret
+          PAYPAL_MODE: !Ref PayPalMode
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
@@ -491,6 +495,11 @@ Resources:
       FunctionName: !Sub 'yazan-shop-paypal-webhook-${Environment}'
       Handler: paypal_webhook.handler
       CodeUri: src/lambdas/paypal/
+      Environment:
+        Variables:
+          PAYPAL_CLIENT_ID: !Ref PayPalClientId
+          PAYPAL_CLIENT_SECRET: !Ref PayPalClientSecret
+          PAYPAL_MODE: !Ref PayPalMode
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
@@ -644,6 +653,11 @@ Resources:
       Handler: validate_payment.handler
       CodeUri: src/lambdas/workflow/
       Timeout: 10
+      Environment:
+        Variables:
+          PAYPAL_CLIENT_ID: !Ref PayPalClientId
+          PAYPAL_CLIENT_SECRET: !Ref PayPalClientSecret
+          PAYPAL_MODE: !Ref PayPalMode
 
   CreateOrderRecordFunction:
     Type: AWS::Serverless::Function
