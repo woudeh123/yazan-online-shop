@@ -42,7 +42,7 @@ def handler(event, context):
     created_at = payload.get("createdAt", now)
 
     update_expr_parts = [
-        "items = :items",
+        "#items = :items",
         "customer = :customer",
         "subtotal = :subtotal",
         "shipping = :shipping",
@@ -80,7 +80,7 @@ def handler(event, context):
     orders_table.update_item(
         Key={"userId": user_id, "orderId": order_id},
         UpdateExpression="SET " + ", ".join(update_expr_parts),
-        ExpressionAttributeNames={"#total": "total"},
+        ExpressionAttributeNames={"#items": "items", "#total": "total"},
         ExpressionAttributeValues=expr_values,
     )
 
