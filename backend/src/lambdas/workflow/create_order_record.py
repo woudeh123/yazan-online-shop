@@ -21,14 +21,17 @@ class DecimalEncoder(json.JSONEncoder):
 
 def handler(event, context):
     """Upsert the order in the Orders table — preserves any pre-existing fields."""
-    payload = event.get("Payload", event)
+    raw_payload = event.get("Payload", event)
+    # DynamoDB rejects Python floats; round-trip through JSON to coerce every
+    # numeric value (including nested ones inside items/customer) to Decimal.
+    payload = json.loads(json.dumps(raw_payload), parse_float=Decimal)
 
     user_id = payload["userId"]
     items = payload["items"]
     customer = payload["customer"]
-    subtotal = Decimal(str(payload["subtotal"]))
-    shipping = Decimal(str(payload["shipping"]))
-    total = Decimal(str(payload["total"]))
+    subtotal = payload["subtotal"]
+    shipping = payload["shipping"]
+    total = payload["total"]
     payment_method = payload.get("paymentMethod", "paypal")
     paypal_order_id = payload.get("paypalOrderId")
     paypal_capture_id = payload.get("paypalCaptureId")
