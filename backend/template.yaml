@@ -173,7 +173,6 @@ Resources:
       CorsConfiguration:
         AllowOrigins:
           - !Ref FrontendDomain
-          - !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', !Ref 'AWS::NoValue']
           - 'http://localhost:4200'
           - 'http://127.0.0.1:4200'
         AllowMethods:
@@ -211,7 +210,6 @@ Resources:
             AllowedMethods: [GET, PUT]
             AllowedOrigins:
               - !Ref FrontendDomain
-              - !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', !Ref 'AWS::NoValue']
               - 'http://localhost:4200'
               - 'http://127.0.0.1:4200'
             ExposedHeaders: [ETag]
