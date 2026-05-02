@@ -80,7 +80,7 @@ jobs:
         id: outputs
         run: |
           OUTPUTS=$(aws cloudformation describe-stacks --stack-name ${{ env.STACK_NAME }} --query 'Stacks[0].Outputs' --output json)
-          echo "api-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiUrl") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "api-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiBaseUrl") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "user-pool-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="UserPoolId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "user-pool-client-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="UserPoolClientId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "frontend-bucket=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="FrontendBucketName") | .OutputValue')" >> $GITHUB_OUTPUT
