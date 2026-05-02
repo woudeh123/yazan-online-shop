@@ -127,6 +127,40 @@ export class AuthService {
     });
   }
 
+  /** --- Forgot Password (request code) --- */
+  forgotPassword(email: string): Promise<void> {
+    if (!this.isConfigured) return Promise.reject(new Error('Cognito not configured.'));
+
+    return new Promise((resolve, reject) => {
+      const cognitoUser = new CognitoUser({
+        Username: email,
+        Pool: this.userPool!,
+      });
+
+      cognitoUser.forgotPassword({
+        onSuccess: () => resolve(),
+        onFailure: (err) => reject(err),
+      });
+    });
+  }
+
+  /** --- Confirm New Password (with code) --- */
+  confirmForgotPassword(email: string, code: string, newPassword: string): Promise<void> {
+    if (!this.isConfigured) return Promise.reject(new Error('Cognito not configured.'));
+
+    return new Promise((resolve, reject) => {
+      const cognitoUser = new CognitoUser({
+        Username: email,
+        Pool: this.userPool!,
+      });
+
+      cognitoUser.confirmPassword(code, newPassword, {
+        onSuccess: () => resolve(),
+        onFailure: (err) => reject(err),
+      });
+    });
+  }
+
   /** --- Sign Out --- */
   signOut(): void {
     if (this.isConfigured) {
