@@ -276,10 +276,11 @@ Resources:
       DistributionConfig:
         Enabled: true
         DefaultRootObject: index.html
-        Aliases: !If
-          - HasCustomDomain
-          - [!Sub 'shop.${DomainName}']
-          - !Ref 'AWS::NoValue'
+        Aliases:
+          Fn::If:
+            - HasCustomDomain
+            - - !Sub 'shop.${DomainName}'
+            - !Ref 'AWS::NoValue'
         ViewerCertificate: !If
           - HasCustomDomain
           - AcmCertificateArn: !Ref CloudFrontCertArn
@@ -802,16 +803,14 @@ Resources:
         HostedZoneId: !GetAtt ApiCustomDomain.RegionalHostedZoneId
         EvaluateTargetHealth: false
 
-  # SES domain identity with Easy DKIM. AWS auto-generates DKIM keys (1024-bit default,
-  # rotatable later). The DkimDNSTokenName1/2/3 + Value1/2/3 outputs are auto-populated;
-  # we publish them as CNAMEs in Route 53 below.
+  # SES domain identity. Easy DKIM is enabled by AWS by default — no extra props needed.
+  # The DkimDNSTokenName1/2/3 + Value1/2/3 outputs are auto-populated and published
+  # as CNAMEs in Route 53 below.
   SESDomainIdentity:
     Type: AWS::SES::EmailIdentity
     Condition: HasCustomDomain
     Properties:
       EmailIdentity: !Ref DomainName
-      DkimAttributes:
-        SigningEnabled: true
 
   SESDkim1Record:
     Type: AWS::Route53::RecordSet
