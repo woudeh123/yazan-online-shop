@@ -25,6 +25,21 @@ Parameters:
     Type: String
     Default: ''
     Description: Verified SES email for order confirmations
+  DomainName:
+    Type: String
+    Default: ''
+    Description: Apex custom domain (leave empty to keep default CloudFront/execute-api URLs)
+  HostedZoneId:
+    Type: String
+    Default: ''
+    Description: Route 53 hosted zone ID for DomainName (required if DomainName is set)
+  CloudFrontCertArn:
+    Type: String
+    Default: ''
+    Description: ACM cert ARN from us-east-1 cert stack (required if DomainName is set)
+
+Conditions:
+  HasCustomDomain: !Not [!Equals [!Ref DomainName, '']]
 
 Globals:
   Function:
@@ -158,6 +173,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins:
           - !Ref FrontendDomain
+          - !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', !Ref 'AWS::NoValue']
           - 'http://localhost:4200'
           - 'http://127.0.0.1:4200'
         AllowMethods:
@@ -195,6 +211,7 @@ Resources:
             AllowedMethods: [GET, PUT]
             AllowedOrigins:
               - !Ref FrontendDomain
+              - !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', !Ref 'AWS::NoValue']
               - 'http://localhost:4200'
               - 'http://127.0.0.1:4200'
             ExposedHeaders: [ETag]
@@ -259,6 +276,16 @@ Resources:
       DistributionConfig:
         Enabled: true
         DefaultRootObject: index.html
+        Aliases: !If
+          - HasCustomDomain
+          - [!Sub 'shop.${DomainName}']
+          - !Ref 'AWS::NoValue'
+        ViewerCertificate: !If
+          - HasCustomDomain
+          - AcmCertificateArn: !Ref CloudFrontCertArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
         Origins:
           - Id: S3Origin
             DomainName: !GetAtt FrontendBucket.RegionalDomainName
@@ -717,6 +744,108 @@ Resources:
             Path: /admin/seed-products
             Method: POST
 
+  # ============================================================================
+  # CUSTOM DOMAIN (conditional on DomainName)
+  # ============================================================================
+
+  # Regional ACM cert for the API custom domain (must live in same region as API)
+  ApiCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Condition: HasCustomDomain
+    Properties:
+      DomainName: !Sub 'api.${DomainName}'
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Sub 'api.${DomainName}'
+          HostedZoneId: !Ref HostedZoneId
+
+  ApiCustomDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Condition: HasCustomDomain
+    Properties:
+      DomainName: !Sub 'api.${DomainName}'
+      DomainNameConfigurations:
+        - CertificateArn: !Ref ApiCertificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+
+  ApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Condition: HasCustomDomain
+    Properties:
+      ApiId: !Ref ShopApi
+      DomainName: !Ref ApiCustomDomain
+      Stage: !Ref Environment
+
+  # Route 53 alias records (CloudFront's static hosted zone ID is Z2FDTNDATAQYW2)
+  ShopAliasRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub 'shop.${DomainName}'
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt CloudFrontDistribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false
+
+  ApiAliasRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub 'api.${DomainName}'
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt ApiCustomDomain.RegionalDomainName
+        HostedZoneId: !GetAtt ApiCustomDomain.RegionalHostedZoneId
+        EvaluateTargetHealth: false
+
+  # SES domain identity with Easy DKIM (CFN auto-publishes the 3 DKIM CNAMEs we add below)
+  SESDomainIdentity:
+    Type: AWS::SES::EmailIdentity
+    Condition: HasCustomDomain
+    Properties:
+      EmailIdentity: !Ref DomainName
+      DkimAttributes:
+        SigningEnabled: true
+      DkimSigningAttributes:
+        NextSigningKeyLength: RSA_2048_BIT
+
+  SESDkim1Record:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !GetAtt SESDomainIdentity.DkimDNSTokenName1
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+        - !GetAtt SESDomainIdentity.DkimDNSTokenValue1
+
+  SESDkim2Record:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !GetAtt SESDomainIdentity.DkimDNSTokenName2
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+        - !GetAtt SESDomainIdentity.DkimDNSTokenValue2
+
+  SESDkim3Record:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !GetAtt SESDomainIdentity.DkimDNSTokenName3
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+        - !GetAtt SESDomainIdentity.DkimDNSTokenValue3
+
 # ============================================================================
 # OUTPUTS
 # ============================================================================
@@ -760,3 +889,18 @@ Outputs:
   OrderWorkflowArn:
     Description: Step Functions order workflow ARN
     Value: !Ref OrderWorkflowStateMachine
+
+  CustomFrontendUrl:
+    Description: Custom frontend URL (shop subdomain), empty if no custom domain
+    Value: !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', '']
+
+  CustomApiUrl:
+    Description: Custom API URL, empty if no custom domain
+    Value: !If [HasCustomDomain, !Sub 'https://api.${DomainName}', '']
+
+  ApiBaseUrl:
+    Description: API base URL — custom domain when set, else execute-api default
+    Value: !If
+      - HasCustomDomain
+      - !Sub 'https://api.${DomainName}'
+      - !Sub 'https://${ShopApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'

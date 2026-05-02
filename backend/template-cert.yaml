@@ -1,0 +1,31 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Yazan Shop - CloudFront ACM certificate (us-east-1 only)
+
+Parameters:
+  DomainName:
+    Type: String
+    Description: Apex domain (e.g., oudehonline.com)
+  HostedZoneId:
+    Type: String
+    Description: Route 53 hosted zone ID for the domain (e.g., Z0123456ABCDEF)
+
+Resources:
+  CloudFrontCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref DomainName
+      SubjectAlternativeNames:
+        - !Sub '*.${DomainName}'
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref DomainName
+          HostedZoneId: !Ref HostedZoneId
+        - DomainName: !Sub '*.${DomainName}'
+          HostedZoneId: !Ref HostedZoneId
+
+Outputs:
+  CertificateArn:
+    Description: ACM certificate ARN for CloudFront
+    Value: !Ref CloudFrontCertificate
+    Export:
+      Name: !Sub '${AWS::StackName}-CertificateArn'

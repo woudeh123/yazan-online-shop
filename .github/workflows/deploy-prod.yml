@@ -59,11 +59,36 @@ jobs:
       - name: Install layer dependencies
         run: pip install -r backend/layers/shared/requirements.txt -t backend/layers/shared/python/
 
+      - name: Read CloudFront cert ARN from us-east-1 cert stack
+        id: cert
+        run: |
+          ARN=$(aws cloudformation describe-stacks \
+            --region us-east-1 \
+            --stack-name yazan-shop-cert \
+            --query 'Stacks[0].Outputs[?OutputKey==`CertificateArn`].OutputValue' \
+            --output text 2>/dev/null || echo "")
+          echo "arn=${ARN}" >> $GITHUB_OUTPUT
+          if [ -n "$ARN" ]; then echo "Found cert: $ARN"; else echo "No cert stack — deploying without custom domain"; fi
+
       - name: SAM Build
         run: sam build --template-file backend/template.yaml
 
       - name: SAM Deploy
         run: |
+          DOMAIN_NAME="${{ vars.DOMAIN_NAME }}"
+          HOSTED_ZONE_ID="${{ vars.HOSTED_ZONE_ID }}"
+          CERT_ARN="${{ steps.cert.outputs.arn }}"
+
+          # Frontend domain: prefer shop subdomain, else fall back to existing CloudFront URL
+          if [ -n "$DOMAIN_NAME" ] && [ -n "$CERT_ARN" ]; then
+            FRONTEND_DOMAIN="https://shop.${DOMAIN_NAME}"
+          else
+            FRONTEND_DOMAIN="https://${{ secrets.FRONTEND_DOMAIN_PROD }}"
+            DOMAIN_NAME=""
+            HOSTED_ZONE_ID=""
+            CERT_ARN=""
+          fi
+
           sam deploy \
             --template-file .aws-sam/build/template.yaml \
             --stack-name ${{ env.STACK_NAME }} \
@@ -80,13 +105,16 @@ jobs:
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_PROD }}" \
               "PayPalMode=live" \
               "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-              "FrontendDomain=https://${{ secrets.FRONTEND_DOMAIN_PROD }}"
+              "FrontendDomain=${FRONTEND_DOMAIN}" \
+              "DomainName=${DOMAIN_NAME}" \
+              "HostedZoneId=${HOSTED_ZONE_ID}" \
+              "CloudFrontCertArn=${CERT_ARN}"
 
       - name: Get stack outputs
         id: outputs
         run: |
           OUTPUTS=$(aws cloudformation describe-stacks --stack-name ${{ env.STACK_NAME }} --query 'Stacks[0].Outputs' --output json)
-          echo "api-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiUrl") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "api-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiBaseUrl") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "user-pool-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="UserPoolId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "user-pool-client-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="UserPoolClientId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "frontend-bucket=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="FrontendBucketName") | .OutputValue')" >> $GITHUB_OUTPUT
