@@ -746,39 +746,13 @@ Resources:
             Method: POST
 
   # ============================================================================
-  # CUSTOM DOMAIN (conditional on DomainName)
+  # CUSTOM DOMAIN — MINIMAL VERSION
+  # Only CloudFront alias + Route 53 record for shop.${DomainName}.
+  # API Gateway custom domain + SES domain identity were temporarily removed
+  # to isolate an EarlyValidation::PropertyValidation error. Will re-add once
+  # this minimum deploys successfully.
   # ============================================================================
 
-  # Regional ACM cert for the API custom domain (must live in same region as API)
-  ApiCertificate:
-    Type: AWS::CertificateManager::Certificate
-    Condition: HasCustomDomain
-    Properties:
-      DomainName: !Sub 'api.${DomainName}'
-      ValidationMethod: DNS
-      DomainValidationOptions:
-        - DomainName: !Sub 'api.${DomainName}'
-          HostedZoneId: !Ref HostedZoneId
-
-  ApiCustomDomain:
-    Type: AWS::ApiGatewayV2::DomainName
-    Condition: HasCustomDomain
-    Properties:
-      DomainName: !Sub 'api.${DomainName}'
-      DomainNameConfigurations:
-        - CertificateArn: !Ref ApiCertificate
-          EndpointType: REGIONAL
-          SecurityPolicy: TLS_1_2
-
-  ApiMapping:
-    Type: AWS::ApiGatewayV2::ApiMapping
-    Condition: HasCustomDomain
-    Properties:
-      ApiId: !Ref ShopApi
-      DomainName: !Ref ApiCustomDomain
-      Stage: !Ref Environment
-
-  # Route 53 alias records (CloudFront's static hosted zone ID is Z2FDTNDATAQYW2)
   ShopAliasRecord:
     Type: AWS::Route53::RecordSet
     Condition: HasCustomDomain
@@ -788,62 +762,8 @@ Resources:
       Type: A
       AliasTarget:
         DNSName: !GetAtt CloudFrontDistribution.DomainName
-        HostedZoneId: Z2FDTNDATAQYW2
+        HostedZoneId: Z2FDTNDATAQYW2  # CloudFront's static hosted zone ID (global)
         EvaluateTargetHealth: false
-
-  ApiAliasRecord:
-    Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
-    Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !Sub 'api.${DomainName}'
-      Type: A
-      AliasTarget:
-        DNSName: !GetAtt ApiCustomDomain.RegionalDomainName
-        HostedZoneId: !GetAtt ApiCustomDomain.RegionalHostedZoneId
-        EvaluateTargetHealth: false
-
-  # SES domain identity. Easy DKIM is enabled by AWS by default — no extra props needed.
-  # The DkimDNSTokenName1/2/3 + Value1/2/3 outputs are auto-populated and published
-  # as CNAMEs in Route 53 below.
-  SESDomainIdentity:
-    Type: AWS::SES::EmailIdentity
-    Condition: HasCustomDomain
-    Properties:
-      EmailIdentity: !Ref DomainName
-
-  SESDkim1Record:
-    Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
-    Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !GetAtt SESDomainIdentity.DkimDNSTokenName1
-      Type: CNAME
-      TTL: '1800'
-      ResourceRecords:
-        - !GetAtt SESDomainIdentity.DkimDNSTokenValue1
-
-  SESDkim2Record:
-    Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
-    Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !GetAtt SESDomainIdentity.DkimDNSTokenName2
-      Type: CNAME
-      TTL: '1800'
-      ResourceRecords:
-        - !GetAtt SESDomainIdentity.DkimDNSTokenValue2
-
-  SESDkim3Record:
-    Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
-    Properties:
-      HostedZoneId: !Ref HostedZoneId
-      Name: !GetAtt SESDomainIdentity.DkimDNSTokenName3
-      Type: CNAME
-      TTL: '1800'
-      ResourceRecords:
-        - !GetAtt SESDomainIdentity.DkimDNSTokenValue3
 
 # ============================================================================
 # OUTPUTS
@@ -893,13 +813,6 @@ Outputs:
     Description: Custom frontend URL (shop subdomain), empty if no custom domain
     Value: !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', '']
 
-  CustomApiUrl:
-    Description: Custom API URL, empty if no custom domain
-    Value: !If [HasCustomDomain, !Sub 'https://api.${DomainName}', '']
-
   ApiBaseUrl:
-    Description: API base URL — custom domain when set, else execute-api default
-    Value: !If
-      - HasCustomDomain
-      - !Sub 'https://api.${DomainName}'
-      - !Sub 'https://${ShopApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
+    Description: API base URL (execute-api default; api.* custom domain temporarily disabled)
+    Value: !Sub 'https://${ShopApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
