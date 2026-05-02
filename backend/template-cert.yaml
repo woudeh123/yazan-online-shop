@@ -10,16 +10,17 @@ Parameters:
     Description: Route 53 hosted zone ID for the domain (e.g., Z0123456ABCDEF)
 
 Resources:
+  # Wildcard-only cert. We do not use the apex (oudehonline.com) for any service —
+  # the shop runs on shop.oudehonline.com, the API on api.oudehonline.com — so a
+  # cert for *.oudehonline.com alone is sufficient. Including the apex as a
+  # SubjectAlternativeName triggers a known CloudFormation/ACM issue where CFN
+  # tries to create the (shared) validation CNAME twice in one Route53 ChangeBatch.
   CloudFrontCertificate:
     Type: AWS::CertificateManager::Certificate
     Properties:
-      DomainName: !Ref DomainName
-      SubjectAlternativeNames:
-        - !Sub '*.${DomainName}'
+      DomainName: !Sub '*.${DomainName}'
       ValidationMethod: DNS
       DomainValidationOptions:
-        - DomainName: !Ref DomainName
-          HostedZoneId: !Ref HostedZoneId
         - DomainName: !Sub '*.${DomainName}'
           HostedZoneId: !Ref HostedZoneId
 
