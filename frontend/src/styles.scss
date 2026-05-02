@@ -1,17 +1,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@500;700&display=swap');
+@import './app/shared/components.scss';
 
 // ── Design Tokens ──
 :root {
-  // Colors
+  // OUDEH Brand Colors
+  --brand: #6B3E4F;
+  --brand-700: #4A2A37;
+  --brand-300: #C99DB1;
+  --brand-100: #E8D4DD;
+
+  // Colors (updated with OUDEH branding)
   --color-primary: #111827;
-  --color-accent: #2563eb;
-  --color-accent-hover: #1d4ed8;
-  --color-accent-light: #eff6ff;
-  --color-success: #059669;
-  --color-success-light: #ecfdf5;
-  --color-danger: #dc2626;
-  --color-danger-light: #fef2f2;
-  --color-warning: #d97706;
+  --color-accent: #6B3E4F;
+  --color-accent-hover: #4A2A37;
+  --color-accent-light: #E8D4DD;
+  --color-success: #27AE60;
+  --color-success-light: #D5F4E6;
+  --color-danger: #E74C3C;
+  --color-danger-light: #FADBD8;
+  --color-warning: #F39C12;
 
   // Surfaces
   --color-bg: #ffffff;

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="120" height="144">
+  <!-- Hexagon Symbol -->
+  <g id="hexagon">
+    <!-- Outer hexagon border -->
+    <polygon points="100,20 165,55 165,125 100,160 35,125 35,55" 
+             fill="none" 
+             stroke="#6B3E4F" 
+             stroke-width="8" 
+             stroke-linejoin="round"/>
+    <!-- Inner hexagon (optional depth effect) -->
+    <polygon points="100,35 155,65 155,120 100,150 45,120 45,65" 
+             fill="none" 
+             stroke="#6B3E4F" 
+             stroke-width="3" 
+             opacity="0.5"/>
+  </g>
+  
+  <!-- Text: OUDEH -->
+  <text x="100" 
+        y="195" 
+        font-family="Georgia, serif" 
+        font-size="28" 
+        font-weight="400" 
+        letter-spacing="3" 
+        text-anchor="middle" 
+        fill="#6B3E4F">OUDEH</text>
+</svg>
