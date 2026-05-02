@@ -30,8 +30,75 @@
       </form>
 
       <p class="auth__switch">
+        <a (click)="switchToForgot()" class="auth__link">Passwort vergessen?</a>
+      </p>
+
+      <p class="auth__switch">
         Noch kein Konto?
         <a (click)="switchToRegister()" class="auth__link">Registrieren</a>
+      </p>
+    </div>
+
+    <!-- Forgot Password (request code) -->
+    <div *ngIf="mode === 'forgot'">
+      <svg class="auth__icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+      </svg>
+      <h1>Passwort vergessen</h1>
+      <p class="auth__subtitle">Gib deine E-Mail ein. Wir senden dir einen Code zum Zurücksetzen.</p>
+
+      <form (ngSubmit)="onForgotPassword()" class="auth__form">
+        <div class="auth__field">
+          <label for="forgot-email">E-Mail</label>
+          <input id="forgot-email" type="email" [(ngModel)]="email" name="email"
+                 placeholder="max@beispiel.de" autocomplete="email">
+        </div>
+
+        <p *ngIf="errorMessage" class="auth__error">{{ errorMessage }}</p>
+
+        <button type="submit" class="auth__btn auth__btn--primary" [disabled]="loading">
+          {{ loading ? 'Wird gesendet…' : 'Code senden' }}
+        </button>
+      </form>
+
+      <p class="auth__switch">
+        <a (click)="switchToLogin()" class="auth__link">Zurück zur Anmeldung</a>
+      </p>
+    </div>
+
+    <!-- Reset Password (enter code + new password) -->
+    <div *ngIf="mode === 'reset'">
+      <svg class="auth__icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+      </svg>
+      <h1>Neues Passwort setzen</h1>
+      <p class="auth__subtitle">Gib den Code aus deiner E-Mail und ein neues Passwort ein.</p>
+
+      <form (ngSubmit)="onResetPassword()" class="auth__form">
+        <div class="auth__field">
+          <label for="reset-code">Bestätigungscode</label>
+          <input id="reset-code" type="text" [(ngModel)]="confirmCode" name="code"
+                 placeholder="123456" autocomplete="one-time-code" maxlength="6">
+        </div>
+        <div class="auth__field">
+          <label for="reset-password">Neues Passwort</label>
+          <input id="reset-password" type="password" [(ngModel)]="newPassword" name="newPassword"
+                 placeholder="Min. 8 Zeichen" autocomplete="new-password">
+        </div>
+
+        <p *ngIf="successMessage" class="auth__success">{{ successMessage }}</p>
+        <p *ngIf="errorMessage" class="auth__error">{{ errorMessage }}</p>
+
+        <button type="submit" class="auth__btn auth__btn--primary" [disabled]="loading">
+          {{ loading ? 'Wird gespeichert…' : 'Passwort zurücksetzen' }}
+        </button>
+      </form>
+
+      <p class="auth__switch">
+        <a (click)="switchToForgot()" class="auth__link">Neuen Code anfordern</a>
+      </p>
+      <p class="auth__switch">
+        <a (click)="switchToLogin()" class="auth__link">Zurück zur Anmeldung</a>
       </p>
     </div>
 

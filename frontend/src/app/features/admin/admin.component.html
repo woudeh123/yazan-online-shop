@@ -47,8 +47,8 @@
 
         <!-- Image Upload -->
         <div class="admin__field">
-          <label>Produktbilder * <span class="admin__img-count">({{ uploadedImages.length + pendingFiles.length }}/5)</span></label>
-          <label class="admin__upload-btn" [class.admin__upload-btn--disabled]="uploadedImages.length + pendingFiles.length >= 5">
+          <label>Produktbilder * <span class="admin__img-count">({{ uploadedImages.length + pendingFiles.length }}/{{ maxImages }})</span></label>
+          <label class="admin__upload-btn" [class.admin__upload-btn--disabled]="uploadedImages.length + pendingFiles.length >= maxImages">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Bilder auswählen
             <input type="file" accept="image/*" multiple (change)="onFilesSelected($event)"

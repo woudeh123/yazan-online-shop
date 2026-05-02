@@ -32,6 +32,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   uploadedImages: string[] = [];    // S3 URLs already uploaded
   pendingFiles: File[] = [];        // files chosen but not yet sent to S3
   pendingPreviews: string[] = [];   // local blob: URLs for preview
+  readonly maxImages = MAX_IMAGES;
 
   constructor(
     private productService: ProductService,
