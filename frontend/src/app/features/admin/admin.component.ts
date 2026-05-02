@@ -5,7 +5,7 @@ import { ProductService } from '../../core/services/product.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
 
-const MAX_IMAGES = 5;
+const MAX_IMAGES = 15;
 const MAX_SIZE_MB = 10;
 
 @Component({
