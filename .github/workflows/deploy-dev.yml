@@ -58,6 +58,9 @@ jobs:
           DOMAIN="${{ steps.existing.outputs.cloudfront-domain }}"
           FRONTEND_DOMAIN="${DOMAIN:+https://${DOMAIN}}"
           FRONTEND_DOMAIN="${FRONTEND_DOMAIN:-http://localhost:4200}"
+          # Fall back to the verified SES sender if no dedicated seller address is configured.
+          SELLER_EMAIL="${{ secrets.SELLER_EMAIL }}"
+          SELLER_EMAIL="${SELLER_EMAIL:-${{ secrets.SES_EMAIL_FROM }}}"
           sam deploy \
             --template-file .aws-sam/build/template.yaml \
             --stack-name ${{ env.STACK_NAME }} \
@@ -74,7 +77,7 @@ jobs:
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
               "PayPalMode=sandbox" \
               "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-              "SellerEmail=${{ secrets.SELLER_EMAIL }}" \
+              "SellerEmail=${SELLER_EMAIL}" \
               "FrontendDomain=${FRONTEND_DOMAIN}"
 
       - name: Get stack outputs
@@ -94,6 +97,8 @@ jobs:
           NEW="${{ steps.outputs.outputs.cloudfront-domain }}"
           if [ "$EXISTING" != "$NEW" ] && [ -n "$NEW" ]; then
             echo "CloudFront domain changed, updating CORS..."
+            SELLER_EMAIL="${{ secrets.SELLER_EMAIL }}"
+            SELLER_EMAIL="${SELLER_EMAIL:-${{ secrets.SES_EMAIL_FROM }}}"
             sam deploy \
               --template-file .aws-sam/build/template.yaml \
               --stack-name ${{ env.STACK_NAME }} \
@@ -110,7 +115,7 @@ jobs:
                 "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
                 "PayPalMode=sandbox" \
                 "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-              "SellerEmail=${{ secrets.SELLER_EMAIL }}" \
+                "SellerEmail=${SELLER_EMAIL}" \
                 "FrontendDomain=https://${NEW}"
           else
             echo "CloudFront domain unchanged, skipping CORS update."
