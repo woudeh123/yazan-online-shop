@@ -54,8 +54,16 @@ export class ProductDetailComponent implements OnInit {
       (this.selectedImageIndex + 1) % this.product.images.length;
   }
 
+  get stock(): number {
+    return this.product?.stock ?? 0;
+  }
+
+  get isSoldOut(): boolean {
+    return this.stock <= 0;
+  }
+
   addToCart(): void {
-    if (!this.product) return;
+    if (!this.product || this.isSoldOut) return;
     const cartStr = localStorage.getItem('cart');
     const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
     if (!cart.find(p => p.id === this.product!.id)) {

@@ -143,9 +143,11 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         localStorage.removeItem('cart');
         this.orderPlaced.emit();
       },
-      error: () => {
+      error: (err: any) => {
         this.processing = false;
-        this.orderError = 'Bestellung konnte nicht aufgegeben werden. Bitte versuche es erneut.';
+        const apiMsg = err?.error?.message || err?.error?.error;
+        this.orderError = apiMsg
+          || 'Bestellung konnte nicht aufgegeben werden. Bitte versuche es erneut.';
       }
     });
   }
@@ -205,6 +207,13 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
           // Store orderId for capture
           (this as any)._pendingOrderId = res.orderId;
           return res.paypalOrderId;
+        }).catch((err: any) => {
+          this.ngZone.run(() => {
+            const apiMsg = err?.error?.message || err?.error?.error;
+            this.orderError = apiMsg
+              || 'Bestellung konnte nicht gestartet werden. Möglicherweise ist der Artikel ausverkauft.';
+          });
+          throw err;
         });
       },
       onApprove: (data: any) => {

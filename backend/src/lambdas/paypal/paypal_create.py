@@ -80,6 +80,14 @@ def handler(event, context):
             return error(f"Product {product_id} not found", 404)
 
         quantity = int(item.get("quantity", 1))
+        available = int(product.get("stock", 0))
+        if available < quantity:
+            return error(
+                f"'{product.get('name', product_id)}' ist nicht mehr verfügbar "
+                f"(noch {available} auf Lager).",
+                409,
+            )
+
         price = product["price"]
         item_total = price * quantity
         subtotal += item_total

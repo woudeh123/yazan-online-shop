@@ -43,7 +43,10 @@ export class ProductListComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
-          this.products = data;
+          // Hide sold-out products from regular shoppers; admins keep seeing
+          // them in the admin panel via their own loadProducts call.
+          this.products = data.filter(p => (p.stock ?? 0) > 0);
+          this.cleanCart();
           this.loading = false;
         },
         error: (err) => {
@@ -54,7 +57,12 @@ export class ProductListComponent implements OnInit, OnDestroy {
       });
   }
 
+  stockOf(product: Product): number {
+    return product.stock ?? 0;
+  }
+
   addToCart(product: Product): void {
+    if (this.stockOf(product) <= 0) return;
     const cartStr = localStorage.getItem('cart');
     const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
     if (!cart.find(p => p.id === product.id)) {
@@ -68,6 +76,18 @@ export class ProductListComponent implements OnInit, OnDestroy {
     const cartStr = localStorage.getItem('cart');
     const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
     return cart.some(p => p.id === productId);
+  }
+
+  private cleanCart(): void {
+    const cartStr = localStorage.getItem('cart');
+    if (!cartStr) return;
+    const cart: Product[] = JSON.parse(cartStr);
+    const availableIds = new Set(this.products.map(p => p.id));
+    const filtered = cart.filter(p => availableIds.has(p.id));
+    if (filtered.length !== cart.length) {
+      localStorage.setItem('cart', JSON.stringify(filtered));
+      this.addedToCart.emit();
+    }
   }
 
   formatPrice(value: number): string {
