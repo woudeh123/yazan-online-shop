@@ -45,6 +45,12 @@ def handler(event, context):
         if not existing:
             return error("Product not found", 404)
 
+        # Saving a product with stock 0 means it's gone — drop it instead of
+        # leaving an unsellable row that the admin then has to clean up.
+        if stock is not None and int(stock) <= 0:
+            table.delete_item(Key={"id": product_id})
+            return success({"id": product_id, "deleted": True})
+
         update_expr = (
             "SET #n = :name, price = :price, images = :images, "
             "description = :desc, category = :cat, updatedAt = :updated"
