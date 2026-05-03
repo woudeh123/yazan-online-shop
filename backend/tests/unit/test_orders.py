@@ -20,6 +20,7 @@ def test_create_order_success(dynamodb_tables):
             "price": Decimal("999.99"),
             "image": "img.jpg",
             "description": "Test",
+            "stock": 5,
         }
     )
 
@@ -65,6 +66,7 @@ def test_create_order_free_shipping(dynamodb_tables):
             "price": Decimal("2000.00"),
             "image": "img.jpg",
             "description": "Test",
+            "stock": 5,
         }
     )
 
