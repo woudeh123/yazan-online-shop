@@ -44,7 +44,7 @@ def handler(event, context):
         quantity = int(item["quantity"])
 
         try:
-            products_table.update_item(
+            response = products_table.update_item(
                 Key={"id": product_id},
                 UpdateExpression="SET stock = stock - :qty, updatedAt = :now",
                 ConditionExpression=Attr("stock").gte(quantity),
@@ -52,8 +52,14 @@ def handler(event, context):
                     ":qty": quantity,
                     ":now": payload.get("createdAt", ""),
                 },
+                ReturnValues="UPDATED_NEW",
             )
-            updated.append({"productId": product_id, "decremented": quantity})
+            new_stock = int(response.get("Attributes", {}).get("stock", 0))
+            entry = {"productId": product_id, "decremented": quantity}
+            if new_stock <= 0:
+                products_table.delete_item(Key={"id": product_id})
+                entry["deleted"] = True
+            updated.append(entry)
         except dynamodb.meta.client.exceptions.ConditionalCheckFailedException:
             reason = (
                 f"Insufficient stock for product {product_id} "
