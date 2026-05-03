@@ -7,6 +7,7 @@ import { CheckoutComponent } from './features/checkout/checkout.component';
 import { LegalComponent } from './features/legal/legal.component';
 import { AdminComponent } from './features/admin/admin.component';
 import { AuthComponent } from './features/auth/auth.component';
+import { MyOrdersComponent } from './features/orders/my-orders.component';
 import { AdminGuard } from './admin.guard';
 import { AuthGuard } from './auth.guard';
 
@@ -23,6 +24,7 @@ const routes: Routes = [
   { path: 'versand', component: LegalComponent, data: { page: 'versand' } },
   { path: 'faq', component: LegalComponent, data: { page: 'faq' } },
   { path: 'admin', component: AdminComponent, canActivate: [AdminGuard] },
+  { path: 'orders', component: MyOrdersComponent, canActivate: [AuthGuard] },
   { path: 'auth', component: AuthComponent },
   { path: '**', redirectTo: 'products' }
 ];
