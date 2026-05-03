@@ -25,6 +25,10 @@ Parameters:
     Type: String
     Default: ''
     Description: Verified SES email for order confirmations
+  SellerEmail:
+    Type: String
+    Default: ''
+    Description: Seller notification address (defaults to SESEmailFrom if empty)
   DomainName:
     Type: String
     Default: ''
@@ -716,6 +720,7 @@ Resources:
       Environment:
         Variables:
           SES_EMAIL_FROM: !Ref SESEmailFrom
+          SELLER_EMAIL: !Ref SellerEmail
       Policies:
         - Version: '2012-10-17'
           Statement:

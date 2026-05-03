@@ -92,6 +92,90 @@
       </div>
     </div>
 
+    <!-- Orders Table -->
+    <div class="admin__table-card">
+      <div class="admin__table-header">
+        <h2>Bestellungen</h2>
+        <div class="admin__header-actions">
+          <span class="admin__badge">{{ orders.length }}</span>
+          <button (click)="loadOrders()" class="admin__btn admin__btn--ghost admin__btn--small" [disabled]="ordersLoading">
+            {{ ordersLoading ? 'Lädt …' : 'Aktualisieren' }}
+          </button>
+        </div>
+      </div>
+
+      <p *ngIf="ordersError" class="admin__error">{{ ordersError }}</p>
+
+      <div *ngIf="!ordersLoading && orders.length === 0 && !ordersError" class="admin__empty">
+        Noch keine Bestellungen.
+      </div>
+
+      <div *ngIf="orders.length > 0" class="admin__table-wrap">
+        <table class="admin__table">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Kunde</th>
+              <th>Versand</th>
+              <th>Zahlung</th>
+              <th>Status</th>
+              <th>Betrag</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let order of orders">
+              <tr [class.admin__row--editing]="expandedOrderId === order.orderId">
+                <td>
+                  <strong>{{ formatDate(order.createdAt) }}</strong>
+                  <small>{{ order.orderId | slice:0:8 }}…</small>
+                </td>
+                <td>
+                  <strong>{{ order.customer?.name || '–' }}</strong>
+                  <small>{{ order.customer?.email || '–' }}</small>
+                </td>
+                <td>
+                  <small>
+                    {{ order.customer?.street || '–' }}<br>
+                    {{ order.customer?.zip }} {{ order.customer?.city }}
+                  </small>
+                </td>
+                <td>
+                  <span class="admin__badge" [ngClass]="paymentBadge(order.paymentStatus)">
+                    {{ order.paymentMethod }} · {{ order.paymentStatus }}
+                  </span>
+                </td>
+                <td>
+                  <span class="admin__badge" [ngClass]="orderStatusBadge(order.orderStatus)">
+                    {{ order.orderStatus }}
+                  </span>
+                </td>
+                <td class="admin__price">{{ formatPrice(order.total) }}</td>
+                <td>
+                  <button (click)="toggleOrder(order.orderId)" class="admin__btn admin__btn--small" title="Details">
+                    {{ expandedOrderId === order.orderId ? '−' : '+' }}
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="expandedOrderId === order.orderId">
+                <td colspan="7" class="admin__order-detail">
+                  <div><strong>Order ID:</strong> {{ order.orderId }}</div>
+                  <div *ngIf="(order.items || []).length > 0">
+                    <strong>Artikel:</strong>
+                    <ul>
+                      <li *ngFor="let it of order.items">
+                        {{ it.name }} × {{ it.quantity }} — {{ formatPrice(it.price) }}
+                      </li>
+                    </ul>
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Product Table -->
     <div class="admin__table-card">
       <h2>Alle Produkte</h2>
