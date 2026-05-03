@@ -77,6 +77,35 @@
   font-weight: 600;
   padding: 0.25rem 0.75rem;
   border-radius: 99px;
+
+  &--paid    { background: #16a34a; }
+  &--pending { background: #d97706; }
+  &--failed  { background: #b91c1c; }
+}
+
+.admin__table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+
+  h2 { margin: 0; }
+}
+
+.admin__empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--color-text-tertiary, #888);
+  font-size: 0.9rem;
+}
+
+.admin__order-detail {
+  background: var(--color-surface, #fafafa);
+  padding: 1rem 1.25rem;
+  font-size: 0.85rem;
+
+  ul { margin: 0.25rem 0 0 1rem; padding: 0; }
+  div { margin-bottom: 0.4rem; }
 }
 
 /* ── Form Card ── */

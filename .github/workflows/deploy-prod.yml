@@ -118,6 +118,7 @@ jobs:
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_PROD }}" \
               "PayPalMode=live" \
               "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
+              "SellerEmail=${{ secrets.SELLER_EMAIL }}" \
               "FrontendDomain=${FRONTEND_DOMAIN}" \
               "DomainName=${DOMAIN_NAME}" \
               "HostedZoneId=${HOSTED_ZONE_ID}" \

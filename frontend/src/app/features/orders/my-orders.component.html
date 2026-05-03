@@ -1,0 +1,67 @@
+<section class="my-orders">
+  <div class="my-orders__inner">
+    <header class="my-orders__header">
+      <h1>Meine Bestellungen</h1>
+      <button (click)="load()" class="btn btn--outline btn--sm" [disabled]="loading">
+        {{ loading ? 'Lädt …' : 'Aktualisieren' }}
+      </button>
+    </header>
+
+    <div *ngIf="loading" class="my-orders__loading">
+      <div class="spinner"></div>
+      <p>Bestellungen werden geladen …</p>
+    </div>
+
+    <div *ngIf="error && !loading" class="my-orders__error">
+      <p>{{ error }}</p>
+      <button (click)="load()" class="btn btn--outline btn--sm">Erneut versuchen</button>
+    </div>
+
+    <div *ngIf="!loading && !error && orders.length === 0" class="my-orders__empty">
+      <p>Du hast noch keine Bestellungen aufgegeben.</p>
+    </div>
+
+    <ul *ngIf="!loading && orders.length > 0" class="my-orders__list">
+      <li *ngFor="let order of orders" class="order-card" [class.order-card--open]="expandedId === order.orderId">
+        <button class="order-card__head" (click)="toggle(order.orderId)">
+          <div class="order-card__meta">
+            <span class="order-card__date">{{ formatDate(order.createdAt) }}</span>
+            <span class="order-card__id">#{{ order.orderId | slice:0:8 }}</span>
+          </div>
+          <div class="order-card__status">
+            <span class="order-card__badge">{{ statusLabel(order) }}</span>
+            <span class="order-card__payment">{{ paymentLabel(order) }}</span>
+          </div>
+          <div class="order-card__total">{{ formatPrice(order.total) }}</div>
+          <span class="order-card__chev">{{ expandedId === order.orderId ? '−' : '+' }}</span>
+        </button>
+
+        <div *ngIf="expandedId === order.orderId" class="order-card__body">
+          <div class="order-card__section">
+            <h4>Lieferadresse</h4>
+            <p>
+              {{ order.customer?.name }}<br>
+              {{ order.customer?.street }}<br>
+              {{ order.customer?.zip }} {{ order.customer?.city }}
+            </p>
+          </div>
+
+          <div class="order-card__section">
+            <h4>Artikel</h4>
+            <ul class="order-card__items">
+              <li *ngFor="let item of order.items">
+                {{ item.name }} × {{ item.quantity }}
+                <span>{{ formatPrice(item.price) }}</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="order-card__section order-card__section--total">
+            <span>Gesamt</span>
+            <strong>{{ formatPrice(order.total) }}</strong>
+          </div>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>

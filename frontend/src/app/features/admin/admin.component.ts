@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/cor
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductService } from '../../core/services/product.service';
+import { OrderService, Order } from '../../core/services/order.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
 
@@ -18,6 +19,11 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   products: Product[] = [];
   editingProduct: Product | null = null;
+
+  orders: Order[] = [];
+  ordersLoading = false;
+  ordersError = '';
+  expandedOrderId: string | null = null;
 
   // Form fields
   formName = '';
@@ -36,12 +42,65 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   constructor(
     private productService: ProductService,
+    private orderService: OrderService,
     public auth: AuthService
   ) {}
 
   ngOnInit(): void {
     if (this.auth.isAdmin) {
       this.loadProducts();
+      this.loadOrders();
+    }
+  }
+
+  loadOrders(): void {
+    this.ordersLoading = true;
+    this.ordersError = '';
+    this.orderService.listOrders().subscribe({
+      next: (orders) => {
+        this.orders = (orders || []).slice().sort((a, b) =>
+          (b.createdAt || '').localeCompare(a.createdAt || '')
+        );
+        this.ordersLoading = false;
+      },
+      error: () => {
+        this.ordersError = 'Bestellungen konnten nicht geladen werden.';
+        this.ordersLoading = false;
+      }
+    });
+  }
+
+  toggleOrder(orderId: string): void {
+    this.expandedOrderId = this.expandedOrderId === orderId ? null : orderId;
+  }
+
+  formatDate(value: string): string {
+    if (!value) return '–';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return value;
+    return d.toLocaleString('de-DE', {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  paymentBadge(status: string): string {
+    switch ((status || '').toLowerCase()) {
+      case 'completed':
+      case 'paid': return 'admin__badge--paid';
+      case 'pending': return 'admin__badge--pending';
+      case 'failed': return 'admin__badge--failed';
+      default: return '';
+    }
+  }
+
+  orderStatusBadge(status: string): string {
+    switch ((status || '').toLowerCase()) {
+      case 'confirmed': return 'admin__badge--paid';
+      case 'needs_refund_out_of_stock': return 'admin__badge--failed';
+      case 'awaiting_payment':
+      case 'created': return 'admin__badge--pending';
+      default: return '';
     }
   }
 

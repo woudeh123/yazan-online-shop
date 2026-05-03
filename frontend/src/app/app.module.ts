@@ -10,6 +10,7 @@ import { CheckoutComponent } from './features/checkout/checkout.component';
 import { LegalComponent } from './features/legal/legal.component';
 import { AdminComponent } from './features/admin/admin.component';
 import { AuthComponent } from './features/auth/auth.component';
+import { MyOrdersComponent } from './features/orders/my-orders.component';
 import { CoreModule } from './core/core.module';
 import { SharedModule } from './shared/shared.module';
 import { AppRoutingModule } from './app-routing.module';
@@ -25,7 +26,8 @@ import { AuthGuard } from './auth.guard';
     CheckoutComponent,
     LegalComponent,
     AdminComponent,
-    AuthComponent
+    AuthComponent,
+    MyOrdersComponent
   ],
   imports: [
     BrowserModule,

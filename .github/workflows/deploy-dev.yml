@@ -74,6 +74,7 @@ jobs:
               "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
               "PayPalMode=sandbox" \
               "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
+              "SellerEmail=${{ secrets.SELLER_EMAIL }}" \
               "FrontendDomain=${FRONTEND_DOMAIN}"
 
       - name: Get stack outputs
@@ -109,6 +110,7 @@ jobs:
                 "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
                 "PayPalMode=sandbox" \
                 "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
+              "SellerEmail=${{ secrets.SELLER_EMAIL }}" \
                 "FrontendDomain=https://${NEW}"
           else
             echo "CloudFront domain unchanged, skipping CORS update."
