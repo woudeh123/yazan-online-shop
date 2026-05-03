@@ -54,15 +54,17 @@
           <span class="detail__price-vat">inkl. MwSt.</span>
         </div>
         <p class="detail__desc">{{ product.description }}</p>
+        <p *ngIf="!isSoldOut" class="detail__stock">Noch {{ stock }} auf Lager</p>
+        <p *ngIf="isSoldOut" class="detail__stock detail__stock--out">Ausverkauft</p>
         <button
           (click)="addToCart()"
           class="btn btn--primary btn--lg"
           [class.btn--added]="isInCart()"
-          [disabled]="isInCart()"
+          [disabled]="isInCart() || isSoldOut"
         >
           <svg *ngIf="!isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
           <svg *ngIf="isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-          {{ isInCart() ? 'Im Warenkorb' : 'In den Warenkorb' }}
+          {{ isSoldOut ? 'Ausverkauft' : (isInCart() ? 'Im Warenkorb' : 'In den Warenkorb') }}
         </button>
       </div>
 

@@ -1,6 +1,7 @@
 import { Component, OnInit, Output, EventEmitter } from '@angular/core';
 import { Router } from '@angular/router';
 import { Product } from '../../shared/models/product.model';
+import { ProductService } from '../../core/services/product.service';
 
 interface CartItem extends Product {
   quantity: number;
@@ -19,7 +20,7 @@ export class CartComponent implements OnInit {
 
   items: CartItem[] = [];
 
-  constructor(private router: Router) {}
+  constructor(private router: Router, private productService: ProductService) {}
 
   ngOnInit(): void {
     this.loadCart();
@@ -33,6 +34,20 @@ export class CartComponent implements OnInit {
       images: p.images ?? (p.image ? [p.image] : [])
     }));
     this.items = products.map(p => ({ ...p, quantity: 1 }));
+
+    // Drop items that no longer exist or have run out of stock so the user
+    // doesn't try to check out a product that will fail at order creation.
+    this.productService.getProducts().subscribe({
+      next: (catalog) => {
+        const stockById = new Map(catalog.map(p => [p.id, p.stock ?? 0]));
+        const original = this.items.length;
+        this.items = this.items.filter(item => (stockById.get(item.id) ?? 0) > 0);
+        if (this.items.length !== original) {
+          this.saveCart();
+        }
+      },
+      error: () => { /* offline / API failure — keep local cart as-is */ }
+    });
   }
 
   removeItem(id: string): void {

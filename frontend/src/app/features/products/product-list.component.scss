@@ -165,6 +165,18 @@
     color: var(--color-text-tertiary);
     margin-top: 3px;
   }
+
+  &__stock {
+    font-size: 0.65rem;
+    color: var(--color-text-tertiary);
+    margin-top: 4px;
+    font-weight: 500;
+
+    &--low {
+      color: var(--color-danger, #b91c1c);
+      font-weight: 600;
+    }
+  }
 }
 
 // ── Buttons ──
