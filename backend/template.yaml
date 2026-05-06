@@ -649,6 +649,7 @@ Resources:
                 "FunctionName": "${SendConfirmationFunction.Arn}",
                 "Payload.$": "$"
               },
+              "Retry": [],
               "Catch": [{"ErrorEquals": ["States.ALL"], "Next": "OrderCompleted", "ResultPath": null}],
               "Next": "OrderCompleted"
             },
@@ -722,6 +723,8 @@ Resources:
           SES_EMAIL_FROM: !Ref SESEmailFrom
           SELLER_EMAIL: !Ref SellerEmail
       Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
         - Version: '2012-10-17'
           Statement:
             - Effect: Allow
@@ -807,6 +810,99 @@ Resources:
       TTL: '1800'
       ResourceRecords:
         - !GetAtt SESDomainIdentity.DkimDNSTokenValue3
+
+  # SES identity for shop.<domain> with custom MAIL FROM (mail.shop.<domain>).
+  # Custom MAIL FROM aligns the bounce domain with the From domain so SPF/DMARC pass.
+  SESShopSubdomainIdentity:
+    Type: AWS::SES::EmailIdentity
+    Condition: HasCustomDomain
+    Properties:
+      EmailIdentity: !Sub 'shop.${DomainName}'
+      MailFromAttributes:
+        MailFromDomain: !Sub 'mail.shop.${DomainName}'
+        BehaviorOnMxFailure: USE_DEFAULT_VALUE
+
+  SESShopDkim1Record:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !GetAtt SESShopSubdomainIdentity.DkimDNSTokenName1
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+        - !GetAtt SESShopSubdomainIdentity.DkimDNSTokenValue1
+
+  SESShopDkim2Record:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !GetAtt SESShopSubdomainIdentity.DkimDNSTokenName2
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+        - !GetAtt SESShopSubdomainIdentity.DkimDNSTokenValue2
+
+  SESShopDkim3Record:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !GetAtt SESShopSubdomainIdentity.DkimDNSTokenName3
+      Type: CNAME
+      TTL: '1800'
+      ResourceRecords:
+        - !GetAtt SESShopSubdomainIdentity.DkimDNSTokenValue3
+
+  # SPF for the From domain (shop.<domain>) — authorizes Amazon SES to send.
+  SESShopSpfRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub 'shop.${DomainName}'
+      Type: TXT
+      TTL: '1800'
+      ResourceRecords:
+        - '"v=spf1 include:amazonses.com ~all"'
+
+  # MX + SPF for the custom MAIL FROM subdomain (mail.shop.<domain>).
+  # Region must match SES region (eu-central-1).
+  SESShopMailFromMxRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub 'mail.shop.${DomainName}'
+      Type: MX
+      TTL: '1800'
+      ResourceRecords:
+        - '10 feedback-smtp.eu-central-1.amazonses.com.'
+
+  SESShopMailFromSpfRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub 'mail.shop.${DomainName}'
+      Type: TXT
+      TTL: '1800'
+      ResourceRecords:
+        - '"v=spf1 include:amazonses.com ~all"'
+
+  # DMARC at the organizational domain — applies to shop.<domain> too.
+  # p=none keeps it observation-only; tighten to quarantine/reject after monitoring.
+  DmarcRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub '_dmarc.${DomainName}'
+      Type: TXT
+      TTL: '1800'
+      ResourceRecords:
+        - '"v=DMARC1; p=none; rua=mailto:wael.oudeh98@gmail.com; ruf=mailto:wael.oudeh98@gmail.com; fo=1; adkim=r; aspf=r"'
 
 # ============================================================================
 # OUTPUTS
