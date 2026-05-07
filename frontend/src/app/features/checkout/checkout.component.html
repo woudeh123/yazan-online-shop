@@ -181,10 +181,37 @@
         </div>
       </div>
 
+      <!-- Coupon code input — server-validated; resets PayPal so the discount
+           is reflected in the next click without a stale cached order. -->
+      <div class="coupon">
+        <label for="checkout-coupon">Gutscheincode</label>
+        <div class="coupon__row" *ngIf="!couponApplied">
+          <input id="checkout-coupon" type="text" [(ngModel)]="couponCode"
+                 name="couponCode" placeholder="z.B. WELCOME10"
+                 (keyup.enter)="applyCoupon()" maxlength="32" />
+          <button type="button" (click)="applyCoupon()"
+                  [disabled]="couponChecking || !couponCode.trim()">
+            {{ couponChecking ? '…' : 'Einlösen' }}
+          </button>
+        </div>
+        <div class="coupon__applied" *ngIf="couponApplied">
+          <span>
+            <strong>{{ couponApplied.code }}</strong>
+            <small>– {{ couponApplied.type === 'percent' ? couponApplied.value + '% Rabatt' : (formatPrice(couponApplied.value) + ' Rabatt') }}</small>
+          </span>
+          <button type="button" (click)="clearCoupon()" class="coupon__clear">Entfernen</button>
+        </div>
+        <p *ngIf="couponError" class="coupon__error">{{ couponError }}</p>
+      </div>
+
       <div class="summary-card__totals">
         <div class="summary-row">
           <span>Zwischensumme</span>
           <span>{{ formatPrice(subtotal) }}</span>
+        </div>
+        <div class="summary-row" *ngIf="discount > 0">
+          <span>Rabatt ({{ couponApplied?.code }})</span>
+          <span style="color:#15803d">−{{ formatPrice(discount) }}</span>
         </div>
         <div class="summary-row">
           <span>Versand</span>

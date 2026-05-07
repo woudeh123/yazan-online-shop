@@ -1,0 +1,111 @@
+// Floating WhatsApp action button (bottom-right). Always visible across all
+// routes; subtle pulse to draw attention without being annoying.
+.wa-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 999;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #25D366;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(37, 211, 102, 0.35);
+  transition: transform 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    transform: scale(1.06);
+    box-shadow: 0 6px 24px rgba(37, 211, 102, 0.5);
+  }
+
+  &__pulse {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: #25D366;
+    opacity: 0.6;
+    animation: wa-pulse 2.4s ease-out infinite;
+    z-index: -1;
+  }
+
+  // Sit above the cookie banner on small screens
+  @media (max-width: 720px) {
+    bottom: 96px;
+  }
+}
+
+@keyframes wa-pulse {
+  0%   { transform: scale(1);    opacity: 0.6; }
+  70%  { transform: scale(1.6);  opacity: 0; }
+  100% { transform: scale(1.6);  opacity: 0; }
+}
+
+// Live-sales social-proof toast (bottom-left). Doesn't compete with the
+// WhatsApp button on the right side.
+.sale-toast {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid var(--color-border, #e5e5e5);
+  border-radius: 12px;
+  padding: 10px 14px 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  max-width: 320px;
+  animation: sale-in 0.3s ease-out;
+
+  &__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #ecfdf5;
+    color: #15803d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
+    font-size: 0.85rem;
+
+    strong { font-size: 0.88rem; }
+    em     { font-style: normal; font-weight: 600; }
+    small  { color: var(--color-text-tertiary, #888); font-size: 0.7rem; margin-top: 2px; }
+  }
+
+  &__close {
+    background: transparent;
+    border: none;
+    font-size: 1.2rem;
+    line-height: 1;
+    color: var(--color-text-tertiary, #888);
+    cursor: pointer;
+    padding: 0 4px;
+
+    &:hover { color: var(--color-text); }
+  }
+
+  // On mobile, stack above cookie banner — shrink + reposition
+  @media (max-width: 720px) {
+    left: 12px;
+    right: 12px;
+    bottom: 96px;
+    max-width: none;
+  }
+}
+
+@keyframes sale-in {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}

@@ -35,6 +35,12 @@ export class ProductService {
     return this.http.get<Product>(`${this.apiUrl}/${id}`).pipe(retry(networkRetry));
   }
 
+  /** Up to 4 related products (same category, excludes the source). */
+  getRelatedProducts(id: string): Observable<Product[]> {
+    return this.http.get<Product[]>(`${this.apiUrl}/${id}/related`)
+      .pipe(retry(networkRetry));
+  }
+
   addProduct(product: Omit<Product, 'id'>): Observable<Product> {
     return this.http.post<Product>(this.apiUrl, product);
   }
