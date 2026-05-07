@@ -20,16 +20,31 @@ Parameters:
     Type: String
     Default: main
     Description: Branch that triggers prod deploys (used in trust policy)
+  CreateOIDCProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: |
+      The GitHub OIDC provider is account-global. Set to 'true' for the FIRST
+      stack you deploy (e.g. dev), 'false' for any subsequent stack (e.g. prod)
+      so CloudFormation doesn't try to recreate the same global resource.
+  ExistingOIDCProviderArn:
+    Type: String
+    Default: ''
+    Description: |
+      When CreateOIDCProvider=false, pass the ARN of the already-existing
+      provider here (format: arn:aws:iam::<acct>:oidc-provider/token.actions.githubusercontent.com).
 
 Conditions:
   IsProd: !Equals [!Ref Environment, 'prod']
+  ShouldCreateOidc: !Equals [!Ref CreateOIDCProvider, 'true']
 
 Resources:
-  # Account-global. CFN is idempotent if the provider already exists ONLY when
-  # using the same Thumbprint+Url+ClientIds; if you already created it manually,
-  # import or delete it before this stack runs.
+  # Account-global resource. Created exactly once per AWS account; subsequent
+  # stacks reference the existing ARN via the ExistingOIDCProviderArn parameter.
   GitHubOIDCProvider:
     Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateOidc
     Properties:
       Url: https://token.actions.githubusercontent.com
       ClientIdList:
@@ -53,7 +68,10 @@ Resources:
         Statement:
           - Effect: Allow
             Principal:
-              Federated: !GetAtt GitHubOIDCProvider.Arn
+              Federated: !If
+                - ShouldCreateOidc
+                - !GetAtt GitHubOIDCProvider.Arn
+                - !Ref ExistingOIDCProviderArn
             Action: sts:AssumeRoleWithWebIdentity
             Condition:
               StringEquals:
@@ -146,4 +164,10 @@ Outputs:
     Export:
       Name: !Sub '${AWS::StackName}-RoleArn'
   OIDCProviderArn:
-    Value: !GetAtt GitHubOIDCProvider.Arn
+    Description: |
+      ARN of the GitHub OIDC provider — pass to subsequent stacks via
+      ExistingOIDCProviderArn=<this value> CreateOIDCProvider=false.
+    Value: !If
+      - ShouldCreateOidc
+      - !GetAtt GitHubOIDCProvider.Arn
+      - !Ref ExistingOIDCProviderArn
