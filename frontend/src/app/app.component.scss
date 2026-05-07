@@ -222,12 +222,59 @@
     a {
       font-size: 0.85rem;
       color: var(--color-text-secondary);
+      text-decoration: none;
       transition: color 0.15s;
 
+      // Link affordance: underline on hover so the user knows it's clickable
       &:hover {
         color: var(--color-text);
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
     }
+  }
+
+  // Contact links (WhatsApp / E-Mail) — these are ACTIONS that open another
+  // app, so we make them visually distinct: pill-shaped, icon, hover-fill.
+  &__contact-link {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface-elevated, #fff);
+    color: var(--color-text) !important;
+    text-decoration: none !important;
+    transition: all 0.15s ease;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    svg { flex-shrink: 0; }
+
+    &:hover {
+      border-color: var(--color-text);
+      background: var(--color-text);
+      color: #fff !important;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    // WhatsApp green tinting on hover for instant brand recognition
+    &--whatsapp {
+      &:hover {
+        border-color: #25D366;
+        background: #25D366;
+        color: #fff !important;
+      }
+    }
+  }
+
+  &__group--contact {
+    gap: var(--space-3);
   }
 
   &__bottom {
