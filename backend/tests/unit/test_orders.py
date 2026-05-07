@@ -36,7 +36,8 @@ def test_create_order_success(dynamodb_tables):
                 "zip": "10115",
                 "city": "Berlin",
             },
-            "paymentMethod": "bank",
+            # paymentMethod whitelist now requires "bank_transfer" (not just "bank")
+            "paymentMethod": "bank_transfer",
         },
         user_id="user-123",
     )

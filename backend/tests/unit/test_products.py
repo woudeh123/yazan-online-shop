@@ -168,7 +168,8 @@ def test_update_product_as_admin(dynamodb_tables):
         body={
             "name": "New Name",
             "price": 599.99,
-            "image": "new.jpg",
+            # Image URL whitelist now requires HTTPS from S3 or images.unsplash.com.
+            "image": "https://images.unsplash.com/photo-test?w=600",
             "description": "New desc",
             "category": "New",
         },
