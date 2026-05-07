@@ -891,6 +891,23 @@ Resources:
             Path: /orders/{orderId}/feedback
             Method: GET
 
+  UpdateOrderNoteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-update-order-note-${Environment}'
+      Handler: update_order_note.handler
+      CodeUri: src/lambdas/orders/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /orders/{orderId}/note
+            Method: PATCH
+
   # ============================================================================
   # CUSTOM DOMAIN (conditional on DomainName)
   # ============================================================================

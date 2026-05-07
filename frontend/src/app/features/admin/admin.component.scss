@@ -183,6 +183,18 @@
   margin: 0.5rem 0;
 }
 
+.admin__customer-note {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff7d6;
+  border-left: 3px solid #f5b301;
+  border-radius: 4px;
+  font-size: 0.85rem;
+
+  p { margin: 0.25rem 0; white-space: pre-wrap; }
+  small { color: var(--color-text-muted); }
+}
+
 /* ── Form Card ── */
 .admin__form-card {
   background: var(--color-surface);

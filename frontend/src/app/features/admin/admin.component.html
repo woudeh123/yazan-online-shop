@@ -169,6 +169,15 @@
                     </ul>
                   </div>
 
+                  <!-- Customer note (read-only for admin) -->
+                  <div *ngIf="order.customerNote" class="admin__customer-note">
+                    <strong>Kunden-Notiz:</strong>
+                    <p>{{ order.customerNote }}</p>
+                    <small *ngIf="order.customerNoteUpdatedAt">
+                      zuletzt geändert {{ formatDate(order.customerNoteUpdatedAt) }}
+                    </small>
+                  </div>
+
                   <!-- Status update form -->
                   <div class="admin__status-form" *ngIf="statusDraft[order.orderId] as draft">
                     <h4>Status aktualisieren</h4>

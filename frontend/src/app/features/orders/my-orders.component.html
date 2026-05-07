@@ -64,6 +64,26 @@
             </p>
           </div>
 
+          <div class="order-card__section order-card__note">
+            <h4>Notiz an den Verkäufer</h4>
+            <ng-container *ngIf="noteDrafts[order.orderId] as note">
+              <textarea
+                [(ngModel)]="note.value"
+                maxlength="1000"
+                rows="3"
+                placeholder="Frage, Wunsch oder Hinweis zur Bestellung (optional)"
+                [disabled]="note.saving"
+                class="order-card__textarea"
+              ></textarea>
+              <p *ngIf="note.error" class="order-card__error">{{ note.error }}</p>
+              <p *ngIf="note.saved && !note.error" class="order-card__success">Notiz gespeichert.</p>
+              <button type="button" class="btn btn--outline btn--sm"
+                      (click)="saveNote(order.orderId)" [disabled]="note.saving">
+                {{ note.saving ? 'Wird gespeichert …' : 'Notiz speichern' }}
+              </button>
+            </ng-container>
+          </div>
+
           <div *ngIf="(order.statusHistory || []).length > 0" class="order-card__section">
             <h4>Verlauf</h4>
             <ul class="order-card__items">

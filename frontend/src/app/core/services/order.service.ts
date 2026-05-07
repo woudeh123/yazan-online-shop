@@ -41,6 +41,8 @@ export interface Order {
   trackingNumber?: string;
   carrier?: string;
   statusHistory?: OrderStatusHistoryEntry[];
+  customerNote?: string;
+  customerNoteUpdatedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -105,6 +107,14 @@ export class OrderService {
     return this.http.post(
       `${this.apiUrl}/${encodeURIComponent(orderId)}/feedback`,
       { rating, comment },
+    );
+  }
+
+  /** Customer — write/update a free-form note on their order (admin sees it). */
+  updateOrderNote(orderId: string, note: string): Observable<{ orderId: string; note: string; updatedAt: string }> {
+    return this.http.patch<{ orderId: string; note: string; updatedAt: string }>(
+      `${this.apiUrl}/${encodeURIComponent(orderId)}/note`,
+      { note },
     );
   }
 
