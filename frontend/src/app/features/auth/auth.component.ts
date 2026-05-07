@@ -1,5 +1,5 @@
 import { Component, Output, EventEmitter } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -23,7 +23,11 @@ export class AuthComponent {
   loading = false;
   successMessage = '';
 
-  constructor(private auth: AuthService, private router: Router) {}
+  constructor(
+    private auth: AuthService,
+    private router: Router,
+    private route: ActivatedRoute,
+  ) {}
 
   async onLogin(): Promise<void> {
     if (!this.email.trim() || !this.password.trim()) {
@@ -37,7 +41,12 @@ export class AuthComponent {
     try {
       await this.auth.signIn(this.email.trim(), this.password, this.rememberMe);
       const user = this.auth.currentUser;
-      if (user?.groups?.includes('admin')) {
+      // If a guard sent us here with ?returnUrl=..., honour it (e.g. admin
+      // landed via a deep-link mail like /admin?order=abc-123).
+      const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+      if (returnUrl && returnUrl.startsWith('/')) {
+        await this.router.navigateByUrl(returnUrl);
+      } else if (user?.groups?.includes('admin')) {
         await this.router.navigate(['/admin']);
       } else {
         await this.router.navigate(['/products']);

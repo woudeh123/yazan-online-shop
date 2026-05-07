@@ -126,10 +126,17 @@
           <tbody>
             <ng-container *ngFor="let order of orders">
               <tr [class.admin__row--editing]="expandedOrderId === order.orderId"
+                  [class.admin__row--has-note]="order.customerNote"
                   [attr.data-order-id]="order.orderId">
                 <td>
                   <strong>{{ formatDate(order.createdAt) }}</strong>
                   <small>{{ order.orderId | slice:0:8 }}…</small>
+                  <span *ngIf="order.customerNote" class="admin__note-flag" title="Kunde hat eine Notiz hinterlassen">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+                    </svg>
+                    Notiz
+                  </span>
                 </td>
                 <td>
                   <strong>{{ order.customer?.name || '–' }}</strong>
