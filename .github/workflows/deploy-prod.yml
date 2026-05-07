@@ -103,11 +103,13 @@ jobs:
             exit 1
           fi
 
-          # Frontend domain: prefer shop subdomain, else fall back to existing CloudFront URL.
-          # Optional custom-domain params are appended only if non-empty — SAM CLI rejects "Key=".
-          if [ -n "$DOMAIN_NAME" ] && [ -n "$CERT_ARN" ]; then
+          # Custom-domain parameters are coupled — passing DomainName without a
+          # valid CertArn makes CloudFront reject the deploy.
+          if [ -n "$DOMAIN_NAME" ] && [ -n "$HOSTED_ZONE_ID" ] && [ -n "$CERT_ARN" ]; then
+            USE_CUSTOM_DOMAIN=1
             FRONTEND_DOMAIN="https://shop.${DOMAIN_NAME}"
           else
+            USE_CUSTOM_DOMAIN=0
             FRONTEND_DOMAIN="https://${{ secrets.FRONTEND_DOMAIN_PROD }}"
           fi
 
@@ -124,9 +126,13 @@ jobs:
             "SellerEmail=${SELLER_EMAIL}"
             "FrontendDomain=${FRONTEND_DOMAIN}"
           )
-          [ -n "$DOMAIN_NAME" ]    && PARAMS+=("DomainName=$DOMAIN_NAME")
-          [ -n "$HOSTED_ZONE_ID" ] && PARAMS+=("HostedZoneId=$HOSTED_ZONE_ID")
-          [ -n "$CERT_ARN" ]       && PARAMS+=("CloudFrontCertArn=$CERT_ARN")
+          if [ "$USE_CUSTOM_DOMAIN" = "1" ]; then
+            PARAMS+=(
+              "DomainName=$DOMAIN_NAME"
+              "HostedZoneId=$HOSTED_ZONE_ID"
+              "CloudFrontCertArn=$CERT_ARN"
+            )
+          fi
 
           sam deploy \
             --template-file .aws-sam/build/template.yaml \
