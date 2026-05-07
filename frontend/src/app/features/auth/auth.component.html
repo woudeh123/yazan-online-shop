@@ -131,6 +131,11 @@
           <input id="reg-password" type="password" [(ngModel)]="password" name="password"
                  placeholder="Min. 8 Zeichen" autocomplete="new-password">
         </div>
+        <div class="auth__field">
+          <label for="reg-password-confirm">Passwort bestätigen</label>
+          <input id="reg-password-confirm" type="password" [(ngModel)]="passwordConfirm" name="passwordConfirm"
+                 placeholder="Passwort wiederholen" autocomplete="new-password">
+        </div>
 
         <p *ngIf="errorMessage" class="auth__error">{{ errorMessage }}</p>
 
