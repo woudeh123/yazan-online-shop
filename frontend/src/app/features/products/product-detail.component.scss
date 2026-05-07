@@ -38,10 +38,11 @@
   }
 
   &__layout {
-    // Desktop: image left (larger column), info right.
+    // Desktop: image dominates (~2/3) so the laptop product is the hero;
+    // actions panel stays compact on the right (~1/3).
     // Mobile: image full width on top, info underneath.
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
     gap: var(--space-10);
     align-items: start;
 
@@ -209,9 +210,61 @@
       background: rgba(255, 255, 255, 0.25);
     }
   }
+
+  // Lightbox prev/next nav — large hit-targets, fixed to viewport edges so
+  // they're easy to find regardless of image aspect ratio.
+  &__lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, transform 0.15s;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    &:active {
+      transform: translateY(-50%) scale(0.96);
+    }
+
+    &--prev { left: 24px; }
+    &--next { right: 24px; }
+
+    @media (max-width: 600px) {
+      width: 44px;
+      height: 44px;
+      &--prev { left: 12px; }
+      &--next { right: 12px; }
+    }
+  }
+
+  &__lightbox-counter {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    pointer-events: none;
+  }
 }
 
-// Gallery — significantly larger main image (max ~640px) with prominent thumbnails
+// Gallery — image now fills its 2/3 column without the old 640px cap.
 .gallery {
   &__main {
     position: relative;
@@ -220,7 +273,7 @@
     border-radius: var(--radius-lg);
     overflow: hidden;
     aspect-ratio: 4 / 3;
-    max-width: 640px;
+    width: 100%;
 
     img {
       width: 100%;
