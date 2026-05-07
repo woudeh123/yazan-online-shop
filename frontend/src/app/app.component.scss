@@ -7,6 +7,10 @@
 }
 
 // ── Navigation ──
+// Breakpoint: 900px is where the desktop horizontal layout (lots of nav items)
+// gets too crowded. Below that we switch to a hamburger drawer.
+$nav-mobile-breakpoint: 900px;
+
 .nav {
   position: sticky;
   top: 0;
@@ -23,6 +27,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: var(--space-4);
   }
 
   &__logo {
@@ -32,12 +37,77 @@
     letter-spacing: 2.5px;
     color: var(--color-text);
     text-decoration: none;
+    flex-shrink: 0;
   }
 
+  // ── Mobile-only right cluster (cart icon + hamburger) ──
+  &__mobile-actions {
+    display: none;
+    align-items: center;
+    gap: var(--space-2);
+
+    @media (max-width: $nav-mobile-breakpoint) {
+      display: flex;
+    }
+  }
+
+  &__hamburger {
+    background: transparent;
+    border: none;
+    padding: 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover { background: var(--color-surface); }
+  }
+
+  // ── Desktop link row (= mobile drawer below 900px) ──
   &__links {
     display: flex;
     align-items: center;
     gap: var(--space-1);
+    flex-wrap: nowrap;
+
+    @media (max-width: $nav-mobile-breakpoint) {
+      // Hidden by default on mobile; slides in via .nav__links--open
+      position: fixed;
+      top: var(--nav-height);
+      right: 0;
+      bottom: 0;
+      width: min(320px, 88vw);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: var(--space-4);
+      background: var(--color-bg);
+      border-left: 1px solid var(--color-border);
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+      overflow-y: auto;
+      z-index: 110;
+    }
+
+    &--open {
+      @media (max-width: $nav-mobile-breakpoint) {
+        transform: translateX(0);
+      }
+    }
+  }
+
+  // Backdrop behind the open drawer
+  &__backdrop {
+    @media (max-width: $nav-mobile-breakpoint) {
+      position: fixed;
+      inset: var(--nav-height) 0 0 0;
+      background: rgba(0, 0, 0, 0.4);
+      z-index: 105;
+      animation: fadeIn 0.18s ease;
+    }
   }
 
   &__link {
@@ -68,8 +138,38 @@
       position: relative;
     }
 
+    // Cart link in the drawer is hidden — there's already a cart icon in
+    // the always-visible mobile actions cluster, no point in duplicating.
+    &--desktop-only {
+      @media (max-width: $nav-mobile-breakpoint) {
+        display: none;
+      }
+    }
+
+    @media (max-width: $nav-mobile-breakpoint) {
+      // In drawer: bigger touch targets, full-width tap row
+      padding: var(--space-3) var(--space-4);
+      font-size: 0.95rem;
+      width: 100%;
+      border-radius: 8px;
+    }
+
     svg {
       flex-shrink: 0;
+    }
+  }
+
+  &__secondary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    @media (max-width: $nav-mobile-breakpoint) {
+      // Push to the bottom of the drawer with a divider above
+      margin-top: auto;
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--color-border);
+      justify-content: space-between;
     }
   }
 
@@ -89,6 +189,31 @@
     justify-content: center;
     padding: 0 5px;
   }
+
+  // Mobile cart icon needs its own badge positioning (no text label next to it)
+  &__icon-btn--cart {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text);
+    text-decoration: none;
+
+    &:hover { background: var(--color-surface); }
+
+    .nav__badge {
+      top: 4px;
+      right: 4px;
+    }
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 // ── Hero ──

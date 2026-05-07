@@ -28,6 +28,11 @@
   --color-border: #e5e7eb;
   --color-border-hover: #d1d5db;
 
+  // Text color that goes ON TOP of --color-primary backgrounds. Light mode:
+  // primary is dark → text is white. Dark mode flips this to dark text on
+  // a near-white primary surface (see [data-theme=dark] block).
+  --color-on-primary: #ffffff;
+
   // Spacing scale (4px base)
   --space-1: 0.25rem;   // 4
   --space-2: 0.5rem;    // 8
@@ -89,11 +94,37 @@
   --color-border: #374151;
   --color-border-hover: #4b5563;
 
+  // Primary buttons in dark mode have a near-white background; text must be
+  // dark to remain readable. Without this override every existing component's
+  // hardcoded `color: white` would be invisible.
+  --color-on-primary: #0b1220;
+
   background: var(--color-bg);
   color: var(--color-text);
 
   body { background: var(--color-bg); color: var(--color-text); }
   .gallery__main img { background: #1f2937; }
+
+  // Global rescue for buttons that hardcode `color: #fff` / `color: white`.
+  // We can't realistically refactor every component, so we override at the
+  // theme-root level — !important is justified here because the source of
+  // truth in dark mode IS this rule.
+  .btn--primary,
+  .admin__btn--primary,
+  .reviews__btn-primary,
+  .order-card__note-save,
+  .cookie-banner__btn--primary,
+  .filterbar__reset:hover,
+  button.btn--primary,
+  [class$='__btn--primary'] {
+    color: var(--color-on-primary) !important;
+
+    svg { color: inherit; }
+  }
+
+  // The PayPal SDK iframe has its own theming; nothing to do there.
+  // Keep success/danger buttons readable too — they have their own bg colors
+  // that don't flip, so the white text was correct already.
 }
 
 // ── Reset ──

@@ -13,6 +13,7 @@ export class AppComponent implements OnInit {
   showToast = false;
   toastMessage = '';
   theme: Theme = 'light';
+  mobileMenuOpen = false;
 
   constructor(
     public auth: AuthService,
@@ -28,6 +29,18 @@ export class AppComponent implements OnInit {
 
   toggleTheme(): void {
     this.themeService.toggle();
+  }
+
+  toggleMobileMenu(): void {
+    this.mobileMenuOpen = !this.mobileMenuOpen;
+    // Lock body scroll when menu open so background doesn't slide around.
+    document.body.style.overflow = this.mobileMenuOpen ? 'hidden' : '';
+  }
+
+  closeMobileMenu(): void {
+    if (!this.mobileMenuOpen) return;
+    this.mobileMenuOpen = false;
+    document.body.style.overflow = '';
   }
 
   toast(message: string): void {
