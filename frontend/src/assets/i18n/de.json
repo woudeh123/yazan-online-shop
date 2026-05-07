@@ -1,0 +1,63 @@
+{
+  "nav": {
+    "products": "Laptops",
+    "cart": "Warenkorb",
+    "wishlist": "Wunschliste",
+    "orders": "Bestellungen",
+    "account": "Konto",
+    "login": "Anmelden",
+    "logout": "Abmelden",
+    "admin": "Admin",
+    "dashboard": "Dashboard"
+  },
+  "common": {
+    "loading": "Wird geladen…",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "back": "Zurück",
+    "search": "Suchen",
+    "all": "Alle",
+    "free": "Kostenlos"
+  },
+  "products": {
+    "addToCart": "In den Warenkorb",
+    "inCart": "Im Warenkorb",
+    "soldOut": "Ausverkauft",
+    "stockLeft": "Noch {{count}} auf Lager",
+    "vatIncluded": "inkl. MwSt.",
+    "search": "Laptop suchen …",
+    "category": "Kategorie",
+    "priceFrom": "Preis ab",
+    "priceTo": "Preis bis",
+    "sortBy": "Sortieren",
+    "sort": {
+      "newest": "Neueste",
+      "name": "Name (A–Z)",
+      "priceAsc": "Preis aufsteigend",
+      "priceDesc": "Preis absteigend"
+    },
+    "reset": "Zurücksetzen",
+    "noResults": "Keine Treffer für die aktuellen Filter.",
+    "related": "Das könnte dich auch interessieren",
+    "recentlyViewed": "Zuletzt angesehen"
+  },
+  "footer": {
+    "tagline": "Dein Partner für Premium-Laptops.",
+    "legal": "Rechtliches",
+    "contact": "Kontakt",
+    "service": "Service",
+    "newsletterTitle": "10 € Willkommens-Gutschein",
+    "newsletterSubtitle": "Anmelden zum Newsletter und sofort sparen."
+  },
+  "trust": {
+    "shipping": "Schnelle Lieferung",
+    "shippingSub": "1–3 Werktage per DHL",
+    "returns": "30 Tage Rückgabe",
+    "returnsSub": "Risikofrei testen",
+    "ssl": "SSL-verschlüsselt",
+    "sslSub": "Sichere Datenübertragung",
+    "payment": "Sichere Zahlung",
+    "paymentSub": "PayPal · SEPA-Überweisung"
+  }
+}

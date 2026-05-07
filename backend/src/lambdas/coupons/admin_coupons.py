@@ -6,7 +6,8 @@ import os
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from shared.auth import is_admin
+from shared.audit import log as audit_log
+from shared.auth import get_user_email, get_user_id, is_admin
 from shared.coupons import normalize_code
 from shared.dynamodb import get_dynamodb
 from shared.response import error, parse_body, success
@@ -99,10 +100,23 @@ def handler(event, context):
                    .get("method", "GET")).upper()
     table = get_dynamodb().Table(COUPONS_TABLE)
 
+    actor_id = get_user_id(event) or ""
+    actor_email = get_user_email(event)
+
     if method == "GET":
         return _list(table)
     if method == "POST":
-        return _create(table, parse_body(event) or {})
+        body = parse_body(event) or {}
+        result = _create(table, body)
+        if result.get("statusCode") == 201:
+            audit_log(actor_id, actor_email, "coupon.create", "coupon",
+                      normalize_code(body.get("code")),
+                      {"type": body.get("type"), "value": str(body.get("value"))})
+        return result
     if method == "DELETE":
-        return _delete(table, event.get("pathParameters"))
+        result = _delete(table, event.get("pathParameters"))
+        if result.get("statusCode") == 200:
+            audit_log(actor_id, actor_email, "coupon.delete", "coupon",
+                      normalize_code((event.get("pathParameters") or {}).get("code")))
+        return result
     return error(f"Method {method} not supported", 405)

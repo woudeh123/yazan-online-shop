@@ -1,0 +1,16 @@
+<div class="newsletter">
+  <div class="newsletter__pitch">
+    <strong>10 € Willkommens-Gutschein</strong>
+    <span>Anmelden zum Newsletter und sofort sparen.</span>
+  </div>
+  <form (ngSubmit)="submit()" class="newsletter__form">
+    <input type="email" [(ngModel)]="email" name="email"
+           placeholder="deine@e-mail.de" autocomplete="email"
+           [disabled]="loading || !!successMessage" required />
+    <button type="submit" [disabled]="loading || !!successMessage">
+      {{ loading ? '…' : (successMessage ? '✓' : 'Anmelden') }}
+    </button>
+  </form>
+  <p *ngIf="successMessage" class="newsletter__success">{{ successMessage }}</p>
+  <p *ngIf="errorMessage" class="newsletter__error">{{ errorMessage }}</p>
+</div>

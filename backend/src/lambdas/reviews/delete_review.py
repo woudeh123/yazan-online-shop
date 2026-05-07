@@ -2,7 +2,8 @@
 
 import os
 
-from shared.auth import is_admin
+from shared.audit import log as audit_log
+from shared.auth import get_user_email, get_user_id, is_admin
 from shared.dynamodb import get_dynamodb
 from shared.response import error, success
 
@@ -19,4 +20,13 @@ def handler(event, context):
 
     table = get_dynamodb().Table(SHOP_REVIEWS_TABLE)
     table.delete_item(Key={"userId": target_user_id})
+
+    audit_log(
+        actor_user_id=get_user_id(event) or "",
+        actor_email=get_user_email(event),
+        action="review.delete",
+        target_type="review",
+        target_id=target_user_id,
+    )
+
     return success({"userId": target_user_id, "deleted": True})

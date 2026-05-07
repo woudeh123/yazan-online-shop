@@ -1,0 +1,63 @@
+{
+  "nav": {
+    "products": "Laptops",
+    "cart": "Cart",
+    "wishlist": "Wishlist",
+    "orders": "Orders",
+    "account": "Account",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "admin": "Admin",
+    "dashboard": "Dashboard"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "back": "Back",
+    "search": "Search",
+    "all": "All",
+    "free": "Free"
+  },
+  "products": {
+    "addToCart": "Add to cart",
+    "inCart": "In cart",
+    "soldOut": "Sold out",
+    "stockLeft": "{{count}} left in stock",
+    "vatIncluded": "VAT included",
+    "search": "Search laptops…",
+    "category": "Category",
+    "priceFrom": "Price from",
+    "priceTo": "Price to",
+    "sortBy": "Sort",
+    "sort": {
+      "newest": "Newest",
+      "name": "Name (A–Z)",
+      "priceAsc": "Price low to high",
+      "priceDesc": "Price high to low"
+    },
+    "reset": "Reset",
+    "noResults": "No matches for the current filters.",
+    "related": "You might also like",
+    "recentlyViewed": "Recently viewed"
+  },
+  "footer": {
+    "tagline": "Your partner for premium laptops.",
+    "legal": "Legal",
+    "contact": "Contact",
+    "service": "Service",
+    "newsletterTitle": "€10 welcome voucher",
+    "newsletterSubtitle": "Sign up for the newsletter and save instantly."
+  },
+  "trust": {
+    "shipping": "Fast shipping",
+    "shippingSub": "1–3 business days via DHL",
+    "returns": "30-day returns",
+    "returnsSub": "Risk-free trial",
+    "ssl": "SSL-encrypted",
+    "sslSub": "Secure data transfer",
+    "payment": "Secure payment",
+    "paymentSub": "PayPal · SEPA bank transfer"
+  }
+}

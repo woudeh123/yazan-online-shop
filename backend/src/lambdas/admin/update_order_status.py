@@ -12,7 +12,8 @@ from decimal import Decimal
 
 from boto3.dynamodb.conditions import Key
 
-from shared.auth import is_admin
+from shared.audit import log as audit_log
+from shared.auth import get_user_email, get_user_id, is_admin
 from shared.dynamodb import get_dynamodb, get_orders_table
 from shared.invoice import build_invoice_pdf, invoice_number
 from shared.mail import (
@@ -155,6 +156,20 @@ def handler(event, context):
         Key={"userId": order["userId"], "orderId": order_id},
         UpdateExpression="SET " + ", ".join(update_parts),
         ExpressionAttributeValues=expr_values,
+    )
+
+    audit_log(
+        actor_user_id=get_user_id(event) or "",
+        actor_email=get_user_email(event),
+        action="order.status_change",
+        target_type="order",
+        target_id=order_id,
+        details={
+            "status": status,
+            "trackingNumber": tracking_number,
+            "carrier": carrier,
+            "note": note,
+        },
     )
 
     mail_sent = False

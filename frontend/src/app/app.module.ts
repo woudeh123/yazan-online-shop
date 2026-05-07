@@ -2,6 +2,10 @@ import { NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+
 import { AppComponent } from './app.component';
 import { ProductListComponent } from './features/products/product-list.component';
 import { ProductDetailComponent } from './features/products/product-detail.component';
@@ -17,11 +21,21 @@ import { CookieBannerComponent } from './features/cookie-banner/cookie-banner.co
 import { AccountComponent } from './features/account/account.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { SocialProofComponent } from './features/social-proof/social-proof.component';
+import { TrustBadgesComponent } from './features/trust-badges/trust-badges.component';
+import { NewsletterFormComponent } from './features/newsletter/newsletter-form.component';
+import { RecentlyViewedComponent } from './features/recently-viewed/recently-viewed.component';
+import { LanguageSwitcherComponent } from './features/language-switcher/language-switcher.component';
 import { CoreModule } from './core/core.module';
 import { SharedModule } from './shared/shared.module';
 import { AppRoutingModule } from './app-routing.module';
 import { AdminGuard } from './admin.guard';
 import { AuthGuard } from './auth.guard';
+
+// Load translation JSONs from /assets/i18n/<lang>.json — bundled via the
+// `assets` glob in angular.json so they ship with the build.
+export function HttpLoaderFactory(http: HttpClient) {
+  return new TranslateHttpLoader(http, './assets/i18n/', '.json');
+}
 
 @NgModule({
   declarations: [
@@ -39,7 +53,11 @@ import { AuthGuard } from './auth.guard';
     CookieBannerComponent,
     AccountComponent,
     DashboardComponent,
-    SocialProofComponent
+    SocialProofComponent,
+    TrustBadgesComponent,
+    NewsletterFormComponent,
+    RecentlyViewedComponent,
+    LanguageSwitcherComponent
   ],
   imports: [
     BrowserModule,
@@ -47,7 +65,15 @@ import { AuthGuard } from './auth.guard';
     FormsModule,
     CoreModule,
     SharedModule,
-    AppRoutingModule
+    AppRoutingModule,
+    TranslateModule.forRoot({
+      defaultLanguage: localStorage.getItem('lang') || 'de',
+      loader: {
+        provide: TranslateLoader,
+        useFactory: HttpLoaderFactory,
+        deps: [HttpClient],
+      },
+    })
   ],
   providers: [AdminGuard, AuthGuard],
   bootstrap: [AppComponent]

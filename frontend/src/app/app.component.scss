@@ -170,10 +170,31 @@
 }
 
 // ── Footer ──
+// Icon-only nav button (theme toggle, etc.)
+.nav__icon-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover { color: var(--color-text); background: var(--color-surface); }
+}
+
 .footer {
   margin-top: auto;
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
+
+  &__trust {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--space-6) var(--space-6);
+  }
 
   &__inner {
     max-width: var(--max-width);

@@ -186,6 +186,21 @@
                     </small>
                   </div>
 
+                  <!-- Refund button — visible for paid orders that aren't already refunded.
+                       PayPal-paid orders trigger an automated refund via the API,
+                       bank-transfer orders just flip to refunded for manual ops. -->
+                  <div class="admin__refund-row"
+                       *ngIf="['paid','shipped','delivered'].includes((order.orderStatus || '').toLowerCase())">
+                    <button type="button" class="admin__btn admin__btn--danger"
+                            (click)="refundOrder(order.orderId, order.total)"
+                            [disabled]="refunding[order.orderId]">
+                      {{ refunding[order.orderId] ? 'Wird erstattet…' : 'Bestellung erstatten' }}
+                    </button>
+                    <p *ngIf="refundError[order.orderId]" class="admin__error">
+                      {{ refundError[order.orderId] }}
+                    </p>
+                  </div>
+
                   <!-- Status update form -->
                   <div class="admin__status-form" *ngIf="statusDraft[order.orderId] as draft">
                     <h4>Status aktualisieren</h4>
@@ -393,6 +408,60 @@
           </tbody>
         </table>
       </div>
+    </div>
+
+    <!-- CSV export for the accountant -->
+    <div class="admin__table-card">
+      <h2>Bestellungen exportieren (CSV)</h2>
+      <p class="admin__hint">
+        Exportiert alle bezahlten Bestellungen im Zeitraum als Komma-getrennte Datei
+        mit MwSt-Aufstellung. Default: letzte 90 Tage.
+      </p>
+      <div class="admin__csv-row">
+        <label>
+          Von
+          <input type="date" [(ngModel)]="csvFrom" name="csvFrom" class="admin__input">
+        </label>
+        <label>
+          Bis
+          <input type="date" [(ngModel)]="csvTo" name="csvTo" class="admin__input">
+        </label>
+        <button type="button" class="admin__btn admin__btn--primary"
+                (click)="downloadCsv()" [disabled]="csvDownloading">
+          {{ csvDownloading ? 'Lädt…' : 'CSV herunterladen' }}
+        </button>
+      </div>
+      <p *ngIf="csvError" class="admin__error">{{ csvError }}</p>
+    </div>
+
+    <!-- Audit log -->
+    <div class="admin__table-card">
+      <div class="admin__table-header">
+        <h2>Aktivitäts-Log</h2>
+        <button type="button" (click)="loadAudit()" class="admin__btn admin__btn--ghost admin__btn--small"
+                [disabled]="auditLoading">
+          {{ auditLoading ? 'Lädt…' : (auditEntries.length ? 'Aktualisieren' : 'Laden') }}
+        </button>
+      </div>
+      <div *ngIf="auditEntries.length > 0" class="admin__table-wrap">
+        <table class="admin__table">
+          <thead>
+            <tr><th>Zeit</th><th>Admin</th><th>Aktion</th><th>Ziel</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let e of auditEntries">
+              <td><small>{{ formatDate(e.createdAt) }}</small></td>
+              <td><small>{{ e.actorEmail || e.actorUserId }}</small></td>
+              <td><strong>{{ e.action }}</strong></td>
+              <td><small>{{ e.targetType }}/{{ e.targetId | slice:0:12 }}</small></td>
+              <td><small>{{ e.details | json }}</small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p *ngIf="!auditLoading && auditEntries.length === 0" class="admin__hint">
+        Noch keine Einträge geladen.
+      </p>
     </div>
 
     <!-- Product Table -->

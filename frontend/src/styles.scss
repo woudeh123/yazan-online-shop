@@ -22,6 +22,7 @@
   --color-text: #111827;
   --color-text-secondary: #6b7280;
   --color-text-tertiary: #9ca3af;
+  --color-text-muted: #6b7280;
 
   // Borders
   --color-border: #e5e7eb;
@@ -61,6 +62,38 @@
   // Layout
   --max-width: 1200px;
   --nav-height: 60px;
+}
+
+// Dark theme — toggled via [data-theme=dark] on the <html> element.
+// Only redefines colors; spacing/typography/radius stay shared with :root.
+[data-theme='dark'] {
+  --color-primary: #f9fafb;
+  --color-accent: #60a5fa;
+  --color-accent-hover: #93c5fd;
+  --color-accent-light: rgba(96, 165, 250, 0.15);
+  --color-success: #34d399;
+  --color-success-light: rgba(52, 211, 153, 0.15);
+  --color-danger: #f87171;
+  --color-danger-light: rgba(248, 113, 113, 0.12);
+  --color-warning: #fbbf24;
+
+  --color-bg: #0b1220;
+  --color-surface: #111827;
+  --color-surface-elevated: #1f2937;
+
+  --color-text: #f3f4f6;
+  --color-text-secondary: #9ca3af;
+  --color-text-tertiary: #6b7280;
+  --color-text-muted: #9ca3af;
+
+  --color-border: #374151;
+  --color-border-hover: #4b5563;
+
+  background: var(--color-bg);
+  color: var(--color-text);
+
+  body { background: var(--color-bg); color: var(--color-text); }
+  .gallery__main img { background: #1f2937; }
 }
 
 // ── Reset ──

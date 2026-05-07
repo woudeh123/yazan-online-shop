@@ -65,6 +65,8 @@ Globals:
         SHOP_REVIEWS_TABLE: !Ref ShopReviewsTable
         WISHLIST_TABLE: !Ref WishlistTable
         COUPONS_TABLE: !Ref CouponsTable
+        NEWSLETTER_TABLE: !Ref NewsletterTable
+        AUDIT_TABLE: !Ref AuditLogTable
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
         FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
@@ -217,6 +219,37 @@ Resources:
           AttributeType: S
       KeySchema:
         - AttributeName: code
+          KeyType: HASH
+
+  # Newsletter subscribers — PK is the email so re-subscription is idempotent.
+  NewsletterTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-newsletter-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: email
+          KeyType: HASH
+
+  # Append-only admin audit log. PK is a UUID (logId); we scan + sort for the
+  # admin view since admin-action volume is low.
+  AuditLogTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-audit-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: logId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: logId
           KeyType: HASH
 
   # Per-user wishlist. Composite PK lets us query all entries for one user
@@ -874,6 +907,8 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
         - Version: '2012-10-17'
           Statement:
             - Effect: Allow
@@ -1063,6 +1098,8 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref ShopReviewsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
       Events:
         Api:
           Type: HttpApi
@@ -1243,6 +1280,8 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref CouponsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
       Events:
         ListApi:
           Type: HttpApi
@@ -1262,6 +1301,129 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /admin/coupons/{code}
             Method: DELETE
+
+  # ============================================================================
+  # NEWSLETTER + AUDIT + REFUND + CSV
+  # ============================================================================
+  NewsletterSubscribeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-newsletter-subscribe-${Environment}'
+      Handler: subscribe.handler
+      CodeUri: src/lambdas/newsletter/
+      Environment:
+        Variables:
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NewsletterTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CouponsTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /newsletter/subscribe
+            Method: POST
+            Auth:
+              Authorizer: NONE
+
+  NewsletterUnsubscribeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-newsletter-unsubscribe-${Environment}'
+      Handler: unsubscribe.handler
+      CodeUri: src/lambdas/newsletter/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref NewsletterTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /newsletter/unsubscribe
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+  RefundOrderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-refund-order-${Environment}'
+      Handler: refund_order.handler
+      CodeUri: src/lambdas/admin/
+      Timeout: 30
+      Environment:
+        Variables:
+          PAYPAL_CLIENT_ID: !Ref PayPalClientId
+          PAYPAL_CLIENT_SECRET: !Ref PayPalClientSecret
+          PAYPAL_MODE: !Ref PayPalMode
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/orders/{orderId}/refund
+            Method: POST
+
+  ExportOrdersCsvFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-export-orders-csv-${Environment}'
+      Handler: export_orders_csv.handler
+      CodeUri: src/lambdas/admin/
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrdersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AuditLogTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/orders/export
+            Method: GET
+
+  ListAuditFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-list-audit-${Environment}'
+      Handler: list_audit.handler
+      CodeUri: src/lambdas/admin/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AuditLogTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/audit
+            Method: GET
 
   # ============================================================================
   # CUSTOM DOMAIN (conditional on DomainName)

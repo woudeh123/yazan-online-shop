@@ -1,0 +1,9 @@
+<div class="lang">
+  <button type="button" (click)="switch('de')"
+          [class.lang--active]="current === 'de'"
+          aria-label="Deutsch">DE</button>
+  <span aria-hidden="true">·</span>
+  <button type="button" (click)="switch('en')"
+          [class.lang--active]="current === 'en'"
+          aria-label="English">EN</button>
+</div>
