@@ -68,7 +68,7 @@
             <h4>Verlauf</h4>
             <ul class="order-card__items">
               <li *ngFor="let h of order.statusHistory">
-                <span><strong>{{ statusLabel({ orderStatus: h.status } as any) }}</strong> · {{ formatDate(h.timestamp) }}</span>
+                <span><strong>{{ statusLabelFor(h.status) }}</strong> · {{ formatDate(h.timestamp) }}</span>
               </li>
             </ul>
           </div>

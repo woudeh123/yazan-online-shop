@@ -151,7 +151,9 @@ export class MyOrdersComponent implements OnInit {
     });
   }
 
-  statusLabel(order: Order): string {
+  /** Translate a raw status string to a human-readable German label. Used both
+   *  for the order's current status and each entry in the status history. */
+  statusLabelFor(status: string | undefined): string {
     const map: Record<string, string> = {
       pending: 'Ausstehend',
       paid: 'Bezahlt',
@@ -164,7 +166,12 @@ export class MyOrdersComponent implements OnInit {
       awaiting_payment: 'Wartet auf Zahlung',
       needs_refund_out_of_stock: 'Ausverkauft – Erstattung nötig',
     };
-    return map[order.orderStatus] || order.orderStatus || '–';
+    const key = (status || '').toLowerCase();
+    return map[key] || status || '–';
+  }
+
+  statusLabel(order: Order): string {
+    return this.statusLabelFor(order.orderStatus);
   }
 
   paymentLabel(order: Order): string {
