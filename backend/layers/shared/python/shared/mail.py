@@ -134,6 +134,33 @@ def returned_email_html(customer_name: str, order_id: str, note: str) -> str:
     )
 
 
+def admin_order_link(order_id: str) -> str:
+    """Build a deep-link to the admin panel that auto-expands the given order.
+    The admin component reads the `order` query param on init and expands the
+    matching row, so the recipient lands directly on the right context."""
+    frontend = os.environ.get("FRONTEND_DOMAIN", "").rstrip("/")
+    if not frontend or not order_id:
+        return ""
+    return f"{frontend}/admin?order={order_id}"
+
+
+def _open_in_admin_button(order_id: str) -> str:
+    """A clearly-clickable CTA button leading to the order in the admin panel."""
+    link = admin_order_link(order_id)
+    if not link:
+        return ""
+    return (
+        f"<p style='margin-top:18px'>"
+        f"<a href='{esc(link)}' "
+        "style='display:inline-block;background:#111;color:#fff;padding:10px 20px;"
+        "border-radius:6px;text-decoration:none;font-weight:600;font-size:14px'>"
+        "Im Admin-Panel öffnen</a></p>"
+        f"<p style='font-size:12px;color:#888;margin-top:8px'>"
+        "Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>"
+        f"<span style='color:#444;word-break:break-all'>{esc(link)}</span></p>"
+    )
+
+
 def feedback_admin_email_html(
     order_id: str, customer_name: str, rating: int, comment: str
 ) -> str:
@@ -149,4 +176,25 @@ def feedback_admin_email_html(
         f"<p><strong>Kunde:</strong> {esc(customer_name or '–')}</p>"
         f"<p><strong>Bewertung:</strong> {stars} ({esc(rating)}/5)</p>"
         f"{comment_block}"
+        f"{_open_in_admin_button(order_id)}"
+    )
+
+
+def note_admin_email_html(
+    order_id: str, customer_name: str, customer_email: str, note: str
+) -> str:
+    """Notification when a customer creates or updates the free-form order note."""
+    note_block = (
+        f"<blockquote style='border-left:3px solid #f5b301;margin:12px 0;"
+        f"padding:8px 12px;color:#444;background:#fff7d6'>{esc(note)}</blockquote>"
+        if note
+        else "<p><em>(Notiz wurde geleert.)</em></p>"
+    )
+    return (
+        f"<h2>Neue Kunden-Notiz zu Bestellung #{esc(order_id)}</h2>"
+        f"<p><strong>Kunde:</strong> {esc(customer_name or '–')}"
+        + (f" &lt;{esc(customer_email)}&gt;" if customer_email else "")
+        + "</p>"
+        f"{note_block}"
+        f"{_open_in_admin_button(order_id)}"
     )

@@ -897,9 +897,20 @@ Resources:
       FunctionName: !Sub 'yazan-shop-update-order-note-${Environment}'
       Handler: update_order_note.handler
       CodeUri: src/lambdas/orders/
+      Environment:
+        Variables:
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+          SELLER_EMAIL: !Ref SellerEmail
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref OrdersTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
       Events:
         Api:
           Type: HttpApi
