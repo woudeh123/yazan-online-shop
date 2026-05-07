@@ -63,6 +63,7 @@ Globals:
         ORDERS_TABLE: !Ref OrdersTable
         ORDER_FEEDBACK_TABLE: !Ref OrderFeedbackTable
         SHOP_REVIEWS_TABLE: !Ref ShopReviewsTable
+        WISHLIST_TABLE: !Ref WishlistTable
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
         FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
@@ -200,6 +201,26 @@ Resources:
       KeySchema:
         - AttributeName: userId
           KeyType: HASH
+
+  # Per-user wishlist. Composite PK lets us query all entries for one user
+  # quickly, plus delete a single (user, product) pair without a scan.
+  WishlistTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-wishlist-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: productId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: productId
+          KeyType: RANGE
 
   # ============================================================================
   # LAMBDA LAYER
@@ -823,6 +844,9 @@ Resources:
       FunctionName: !Sub 'yazan-shop-update-order-status-${Environment}'
       Handler: update_order_status.handler
       CodeUri: src/lambdas/admin/
+      # PDF generation (reportlab) needs more headroom than 256MB; bumped to 512.
+      MemorySize: 512
+      Timeout: 30
       Environment:
         Variables:
           SES_EMAIL_FROM: !Ref SESEmailFrom
@@ -1025,6 +1049,107 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /admin/reviews/{userId}
             Method: DELETE
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS - WISHLIST
+  # ============================================================================
+  AddToWishlistFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-wishlist-add-${Environment}'
+      Handler: add_to_wishlist.handler
+      CodeUri: src/lambdas/wishlist/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WishlistTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /wishlist
+            Method: POST
+
+  RemoveFromWishlistFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-wishlist-remove-${Environment}'
+      Handler: remove_from_wishlist.handler
+      CodeUri: src/lambdas/wishlist/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WishlistTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /wishlist/{productId}
+            Method: DELETE
+
+  ListWishlistFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-wishlist-list-${Environment}'
+      Handler: list_wishlist.handler
+      CodeUri: src/lambdas/wishlist/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref WishlistTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /wishlist
+            Method: GET
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS - GDPR + ADMIN ANALYTICS
+  # ============================================================================
+  ExportMyDataFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-export-data-${Environment}'
+      Handler: export_my_data.handler
+      CodeUri: src/lambdas/gdpr/
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrdersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrderFeedbackTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ShopReviewsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref WishlistTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /account/export
+            Method: GET
+
+  SalesDashboardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-sales-dashboard-${Environment}'
+      Handler: sales_dashboard.handler
+      CodeUri: src/lambdas/admin/
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrdersTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/sales-dashboard
+            Method: GET
 
   # ============================================================================
   # CUSTOM DOMAIN (conditional on DomainName)

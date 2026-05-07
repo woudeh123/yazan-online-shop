@@ -1,0 +1,25 @@
+<section class="account">
+  <div class="account__inner">
+    <h1>Mein Konto</h1>
+
+    <div class="account__card">
+      <h2>Kontodaten</h2>
+      <p><strong>Name:</strong> {{ auth.currentUser?.name || '–' }}</p>
+      <p><strong>E-Mail:</strong> {{ auth.currentUser?.email }}</p>
+    </div>
+
+    <div class="account__card">
+      <h2>Datenschutz (DSGVO)</h2>
+      <p>Du hast das Recht, eine Kopie aller bei uns gespeicherten Daten zu erhalten (Art. 15 DSGVO).</p>
+      <button type="button" class="btn btn--primary" (click)="exportData()" [disabled]="exporting">
+        {{ exporting ? 'Wird vorbereitet …' : 'Meine Daten als JSON herunterladen' }}
+      </button>
+      <p *ngIf="exportError" class="account__error">{{ exportError }}</p>
+      <p class="account__hint">
+        Für die Löschung deines Kontos schreibe uns bitte an
+        <a href="mailto:oudeh.yazan0&#64;gmail.com">oudeh.yazan0&#64;gmail.com</a>
+        — wir bearbeiten Anfragen innerhalb von 30 Tagen (Art. 17 DSGVO).
+      </p>
+    </div>
+  </div>
+</section>

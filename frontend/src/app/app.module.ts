@@ -12,6 +12,10 @@ import { AdminComponent } from './features/admin/admin.component';
 import { AuthComponent } from './features/auth/auth.component';
 import { MyOrdersComponent } from './features/orders/my-orders.component';
 import { ShopReviewsComponent } from './features/reviews/shop-reviews.component';
+import { WishlistComponent } from './features/wishlist/wishlist.component';
+import { CookieBannerComponent } from './features/cookie-banner/cookie-banner.component';
+import { AccountComponent } from './features/account/account.component';
+import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { CoreModule } from './core/core.module';
 import { SharedModule } from './shared/shared.module';
 import { AppRoutingModule } from './app-routing.module';
@@ -29,7 +33,11 @@ import { AuthGuard } from './auth.guard';
     AdminComponent,
     AuthComponent,
     MyOrdersComponent,
-    ShopReviewsComponent
+    ShopReviewsComponent,
+    WishlistComponent,
+    CookieBannerComponent,
+    AccountComponent,
+    DashboardComponent
   ],
   imports: [
     BrowserModule,

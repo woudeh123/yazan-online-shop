@@ -1,6 +1,53 @@
 <section class="products">
   <div class="products__inner">
 
+    <!-- Filter bar -->
+    <div class="filterbar">
+      <div class="filterbar__search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="search"
+               [(ngModel)]="searchTerm"
+               (ngModelChange)="applyFilters()"
+               name="searchTerm"
+               placeholder="Laptop suchen …" />
+      </div>
+
+      <div class="filterbar__group">
+        <label>
+          Kategorie
+          <select [(ngModel)]="selectedCategory" (ngModelChange)="applyFilters()" name="cat">
+            <option value="">Alle</option>
+            <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+          </select>
+        </label>
+
+        <label>
+          Preis ab
+          <input type="number" [(ngModel)]="minPrice" (ngModelChange)="applyFilters()"
+                 name="min" [placeholder]="priceFloor" min="0" step="100">
+        </label>
+        <label>
+          Preis bis
+          <input type="number" [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()"
+                 name="max" [placeholder]="priceCeiling" min="0" step="100">
+        </label>
+
+        <label>
+          Sortieren
+          <select [(ngModel)]="sortBy" (ngModelChange)="applyFilters()" name="sort">
+            <option value="newest">Neueste</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="price-asc">Preis aufsteigend</option>
+            <option value="price-desc">Preis absteigend</option>
+          </select>
+        </label>
+
+        <button type="button" class="filterbar__reset" (click)="resetFilters()">
+          Zurücksetzen
+        </button>
+      </div>
+    </div>
+
     <!-- Loading -->
     <div *ngIf="loading" class="products__loading">
       <div class="spinner"></div>
@@ -13,12 +60,26 @@
       <button (click)="loadProducts()" class="btn btn--outline btn--sm">Erneut versuchen</button>
     </div>
 
+    <!-- Result count -->
+    <p *ngIf="!loading && !error && products.length > 0" class="products__count">
+      {{ displayed.length }} von {{ products.length }} Laptops
+    </p>
+
     <!-- Grid -->
     <div *ngIf="!loading && !error" class="products__grid">
-      <article *ngFor="let product of products" class="card">
+      <article *ngFor="let product of displayed" class="card">
         <div class="card__img" (click)="viewProduct(product.id)" style="cursor:pointer">
           <img [src]="product.images[0]" [alt]="product.name" loading="lazy" />
           <span *ngIf="product.category" class="card__badge">{{ product.category }}</span>
+          <button *ngIf="auth.isLoggedIn" type="button"
+                  class="card__wish"
+                  [class.card__wish--on]="isWishlisted(product.id)"
+                  (click)="toggleWishlist(product, $event)"
+                  [attr.aria-label]="isWishlisted(product.id) ? 'Aus Wunschliste entfernen' : 'Auf Wunschliste'">
+            <svg width="20" height="20" viewBox="0 0 24 24" [attr.fill]="isWishlisted(product.id) ? '#e11d48' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+            </svg>
+          </button>
         </div>
         <div class="card__body">
           <h3 class="card__title" (click)="viewProduct(product.id)" style="cursor:pointer">{{ product.name }}</h3>
@@ -50,6 +111,10 @@
     <!-- Empty -->
     <div *ngIf="!loading && !error && products.length === 0" class="products__empty">
       <p>Aktuell sind keine Laptops verfügbar.</p>
+    </div>
+    <div *ngIf="!loading && !error && products.length > 0 && displayed.length === 0" class="products__empty">
+      <p>Keine Treffer für die aktuellen Filter.</p>
+      <button (click)="resetFilters()" class="btn btn--outline btn--sm">Filter zurücksetzen</button>
     </div>
 
   </div>
