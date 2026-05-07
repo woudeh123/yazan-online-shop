@@ -90,20 +90,33 @@ jobs:
           CERT_ARN="${{ steps.cert.outputs.arn }}"
 
           # Frontend domain: prefer dev.shop.<domain>, else fall back to existing
-          # CloudFront URL.
+          # CloudFront URL. We append the optional custom-domain params only when
+          # they are non-empty — SAM CLI rejects "Key=" with no value.
           if [ -n "$DOMAIN_NAME" ] && [ -n "$CERT_ARN" ]; then
             FRONTEND_DOMAIN="https://dev.shop.${DOMAIN_NAME}"
           else
             EXISTING="${{ steps.existing.outputs.cloudfront-domain }}"
             FRONTEND_DOMAIN="${EXISTING:+https://${EXISTING}}"
             FRONTEND_DOMAIN="${FRONTEND_DOMAIN:-http://localhost:4200}"
-            DOMAIN_NAME=""
-            HOSTED_ZONE_ID=""
-            CERT_ARN=""
           fi
 
           SELLER_EMAIL="${{ secrets.SELLER_EMAIL }}"
           SELLER_EMAIL="${SELLER_EMAIL:-${{ secrets.SES_EMAIL_FROM }}}"
+
+          # Build parameter list as a bash array so we can conditionally append
+          # the optional ones. SAM CLI accepts the array via "${PARAMS[@]}".
+          PARAMS=(
+            "Environment=${{ env.ENVIRONMENT }}"
+            "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}"
+            "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}"
+            "PayPalMode=sandbox"
+            "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}"
+            "SellerEmail=${SELLER_EMAIL}"
+            "FrontendDomain=${FRONTEND_DOMAIN}"
+          )
+          [ -n "$DOMAIN_NAME" ]    && PARAMS+=("DomainName=$DOMAIN_NAME")
+          [ -n "$HOSTED_ZONE_ID" ] && PARAMS+=("HostedZoneId=$HOSTED_ZONE_ID")
+          [ -n "$CERT_ARN" ]       && PARAMS+=("CloudFrontCertArn=$CERT_ARN")
 
           sam deploy \
             --template-file .aws-sam/build/template.yaml \
@@ -115,17 +128,7 @@ jobs:
             --on-failure DELETE \
             --s3-bucket yazan-shop \
             --s3-prefix ${{ env.STACK_NAME }} \
-            --parameter-overrides \
-              "Environment=${{ env.ENVIRONMENT }}" \
-              "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
-              "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
-              "PayPalMode=sandbox" \
-              "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-              "SellerEmail=${SELLER_EMAIL}" \
-              "FrontendDomain=${FRONTEND_DOMAIN}" \
-              "DomainName=${DOMAIN_NAME}" \
-              "HostedZoneId=${HOSTED_ZONE_ID}" \
-              "CloudFrontCertArn=${CERT_ARN}"
+            --parameter-overrides "${PARAMS[@]}"
 
       - name: Get stack outputs
         id: outputs
