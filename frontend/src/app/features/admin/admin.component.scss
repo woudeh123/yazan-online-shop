@@ -195,6 +195,31 @@
   small { color: var(--color-text-muted); }
 }
 
+// Inline pill that shows in the order table row when a customer note exists.
+// Catches the eye while skimming the table; clicking the row's "+" button
+// expands the row and reveals the full note.
+.admin__note-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  background: #fff7d6;
+  color: #8a5a00;
+  border: 1px solid #f5b301;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+
+  svg { flex-shrink: 0; }
+}
+
+// Subtle row tint so rows with a customer note stand out without being noisy.
+.admin__row--has-note > td {
+  background: #fffdf3;
+}
+
 /* ── Form Card ── */
 .admin__form-card {
   background: var(--color-surface);

@@ -83,19 +83,35 @@ export class AdminComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    if (this.auth.isAdmin) {
-      this.pendingFocusOrderId = this.route.snapshot.queryParamMap.get('order');
-      this.loadProducts();
-      this.loadOrders();
-    }
+    if (!this.auth.isAdmin) return;
+
+    // Subscribe to queryParams (not snapshot) so we also pick up the value
+    // when the router navigates after a delayed login redirect, and so a
+    // user can paste a fresh deep-link into the URL without a full reload.
+    this.route.queryParamMap.subscribe(params => {
+      const requested = params.get('order');
+      if (requested) {
+        this.pendingFocusOrderId = requested;
+        // If orders are already loaded, focus immediately. Otherwise
+        // loadOrders() will pick up pendingFocusOrderId when it finishes.
+        if (this.orders.length > 0) this.focusPendingOrder();
+      }
+    });
+
+    this.loadProducts();
+    this.loadOrders();
   }
 
   private focusPendingOrder(): void {
     if (!this.pendingFocusOrderId) return;
     const id = this.pendingFocusOrderId;
+    if (!this.orders.find(o => o.orderId === id)) {
+      // Orders not loaded yet, or the order isn't in this list — keep the
+      // pending id so a later loadOrders() can retry.
+      return;
+    }
     this.pendingFocusOrderId = null;
-    if (!this.orders.find(o => o.orderId === id)) return;
-    this.toggleOrder(id);
+    if (this.expandedOrderId !== id) this.toggleOrder(id);
     // After the row is rendered, scroll it into view so the recipient lands on
     // exactly the right context instead of having to scan the whole table.
     setTimeout(() => {
@@ -103,7 +119,7 @@ export class AdminComponent implements OnInit, OnDestroy {
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    }, 100);
+    }, 200);
   }
 
   loadOrders(): void {
