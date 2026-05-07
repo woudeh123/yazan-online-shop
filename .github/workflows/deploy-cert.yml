@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify OIDC role variable is configured
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN_PROD }}" ]; then
+            echo "::error::Repository variable AWS_DEPLOY_ROLE_ARN_PROD is not set."
+            echo "::error::Deploy backend/template-iam.yaml (Environment=prod) first and copy the RoleArn to Settings → Variables → Actions."
+            exit 1
+          fi
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           # Cert lives in us-east-1 but the deploy role is account-global.
