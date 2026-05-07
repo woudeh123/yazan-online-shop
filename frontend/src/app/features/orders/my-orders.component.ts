@@ -1,5 +1,24 @@
 import { Component, OnInit } from '@angular/core';
-import { OrderService, Order } from '../../core/services/order.service';
+import { OrderService, Order, FeedbackEntry } from '../../core/services/order.service';
+
+interface FeedbackDraft {
+  rating: number;
+  comment: string;
+  submitting: boolean;
+  error: string;
+  success: string;
+  existing: FeedbackEntry | null;
+  loaded: boolean;
+}
+
+const CARRIER_TRACKING_URLS: Record<string, string> = {
+  dhl: 'https://www.dhl.de/de/privatkunden/dhl-sendungsverfolgung.html?piececode={tn}',
+  dpd: 'https://tracking.dpd.de/status/de_DE/parcel/{tn}',
+  hermes: 'https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation/#{tn}',
+  ups: 'https://www.ups.com/track?loc=de_DE&tracknum={tn}',
+  gls: 'https://gls-group.com/DE/de/paketverfolgung?match={tn}',
+  fedex: 'https://www.fedex.com/fedextrack/?trknbr={tn}',
+};
 
 @Component({
   selector: 'app-my-orders',
@@ -11,6 +30,7 @@ export class MyOrdersComponent implements OnInit {
   loading = true;
   error = '';
   expandedId: string | null = null;
+  feedbackDrafts: Record<string, FeedbackDraft> = {};
 
   constructor(private orderService: OrderService) {}
 
@@ -37,6 +57,81 @@ export class MyOrdersComponent implements OnInit {
 
   toggle(id: string): void {
     this.expandedId = this.expandedId === id ? null : id;
+    if (this.expandedId === id) {
+      this.ensureFeedbackDraft(id);
+    }
+  }
+
+  private ensureFeedbackDraft(orderId: string): void {
+    if (this.feedbackDrafts[orderId]) return;
+    this.feedbackDrafts[orderId] = {
+      rating: 5,
+      comment: '',
+      submitting: false,
+      error: '',
+      success: '',
+      existing: null,
+      loaded: false,
+    };
+    this.orderService.getMyFeedback(orderId).subscribe({
+      next: (res) => {
+        const draft = this.feedbackDrafts[orderId];
+        draft.existing = res.feedback;
+        draft.loaded = true;
+        if (res.feedback) {
+          draft.rating = res.feedback.rating;
+          draft.comment = res.feedback.comment;
+        }
+      },
+      error: () => {
+        this.feedbackDrafts[orderId].loaded = true;
+      }
+    });
+  }
+
+  setRating(orderId: string, rating: number): void {
+    const draft = this.feedbackDrafts[orderId];
+    if (!draft || draft.existing) return;
+    draft.rating = rating;
+  }
+
+  submitFeedback(orderId: string): void {
+    const draft = this.feedbackDrafts[orderId];
+    if (!draft || draft.submitting || draft.existing) return;
+    if (draft.rating < 1 || draft.rating > 5) {
+      draft.error = 'Bitte 1 bis 5 Sterne wählen.';
+      return;
+    }
+    draft.submitting = true;
+    draft.error = '';
+    this.orderService.submitFeedback(orderId, draft.rating, draft.comment.trim()).subscribe({
+      next: () => {
+        draft.submitting = false;
+        draft.success = 'Vielen Dank für dein Feedback!';
+        draft.existing = {
+          orderId,
+          userId: '',
+          rating: draft.rating,
+          comment: draft.comment.trim(),
+          createdAt: new Date().toISOString(),
+        };
+      },
+      error: (err) => {
+        draft.submitting = false;
+        draft.error = err?.error?.error || 'Feedback konnte nicht gespeichert werden.';
+      }
+    });
+  }
+
+  canLeaveFeedback(order: Order): boolean {
+    return ['delivered', 'returned'].includes((order.orderStatus || '').toLowerCase());
+  }
+
+  trackingUrl(order: Order): string | null {
+    if (!order.trackingNumber) return null;
+    const template = CARRIER_TRACKING_URLS[(order.carrier || '').toLowerCase()];
+    if (!template) return null;
+    return template.replace('{tn}', encodeURIComponent(order.trackingNumber));
   }
 
   formatPrice(value: number): string {
@@ -56,15 +151,27 @@ export class MyOrdersComponent implements OnInit {
     });
   }
 
-  statusLabel(order: Order): string {
+  /** Translate a raw status string to a human-readable German label. Used both
+   *  for the order's current status and each entry in the status history. */
+  statusLabelFor(status: string | undefined): string {
     const map: Record<string, string> = {
+      pending: 'Ausstehend',
+      paid: 'Bezahlt',
+      shipped: 'Versendet',
+      delivered: 'Zugestellt',
+      returned: 'Zurückgesendet',
+      cancelled: 'Storniert',
       confirmed: 'Bestätigt',
       created: 'Erstellt',
       awaiting_payment: 'Wartet auf Zahlung',
       needs_refund_out_of_stock: 'Ausverkauft – Erstattung nötig',
-      cancelled: 'Storniert'
     };
-    return map[order.orderStatus] || order.orderStatus || '–';
+    const key = (status || '').toLowerCase();
+    return map[key] || status || '–';
+  }
+
+  statusLabel(order: Order): string {
+    return this.statusLabelFor(order.orderStatus);
   }
 
   paymentLabel(order: Order): string {

@@ -1,0 +1,70 @@
+name: Deploy IAM (OIDC bootstrap)
+
+# One-time bootstrap. Creates the GitHub OIDC provider + deploy roles.
+# After it runs, set:
+#   - vars.AWS_DEPLOY_ROLE_ARN_DEV   = output RoleArn of yazan-shop-iam-dev
+#   - vars.AWS_DEPLOY_ROLE_ARN_PROD  = output RoleArn of yazan-shop-iam-prod
+# Then the dev/prod workflows can drop AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Which deploy role to (re)create
+        required: true
+        type: choice
+        options: [dev, prod, both]
+
+jobs:
+  deploy-iam-dev:
+    if: ${{ inputs.environment == 'dev' || inputs.environment == 'both' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Bootstrap uses access keys — these must be removed AFTER OIDC is in
+      # place. Once bootstrapped, no other workflow needs static AWS keys.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-central-1
+      - name: Deploy dev IAM stack
+        run: |
+          aws cloudformation deploy \
+            --stack-name yazan-shop-iam-dev \
+            --template-file backend/template-iam.yaml \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --parameter-overrides \
+              GitHubOwner=${{ github.repository_owner }} \
+              GitHubRepo=${{ github.event.repository.name }} \
+              Environment=dev \
+            --no-fail-on-empty-changeset
+          ARN=$(aws cloudformation describe-stacks --stack-name yazan-shop-iam-dev \
+            --query 'Stacks[0].Outputs[?OutputKey==`RoleArn`].OutputValue' --output text)
+          echo "::notice::Set GitHub variable AWS_DEPLOY_ROLE_ARN_DEV = $ARN"
+
+  deploy-iam-prod:
+    if: ${{ inputs.environment == 'prod' || inputs.environment == 'both' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-central-1
+      - name: Deploy prod IAM stack
+        run: |
+          aws cloudformation deploy \
+            --stack-name yazan-shop-iam-prod \
+            --template-file backend/template-iam.yaml \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --parameter-overrides \
+              GitHubOwner=${{ github.repository_owner }} \
+              GitHubRepo=${{ github.event.repository.name }} \
+              Environment=prod \
+              ProductionBranch=main \
+            --no-fail-on-empty-changeset
+          ARN=$(aws cloudformation describe-stacks --stack-name yazan-shop-iam-prod \
+            --query 'Stacks[0].Outputs[?OutputKey==`RoleArn`].OutputValue' --output text)
+          echo "::notice::Set GitHub variable AWS_DEPLOY_ROLE_ARN_PROD = $ARN"

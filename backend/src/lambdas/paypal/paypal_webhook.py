@@ -121,10 +121,14 @@ def handler(event, context):
         print(f"Cannot find PayPal order ID in webhook event: {event_type}")
         return success({"message": "No order ID found, acknowledged"})
 
-    # Look up order by paypalOrderId using GSI
+    # Look up order by paypalOrderId. We don't have a GSI on paypalOrderId, but
+    # we keep the scan parametrized (no string concatenation into the
+    # FilterExpression) so user-controlled values can never become DynamoDB
+    # syntax. Limit so a malicious webhook can't force us to scan the whole table.
     result = orders_table.scan(
         FilterExpression="paypalOrderId = :ppid",
         ExpressionAttributeValues={":ppid": paypal_order_id},
+        Limit=100,
     )
     items = result.get("Items", [])
 
@@ -134,16 +138,17 @@ def handler(event, context):
 
     db_order = items[0]
 
-    # Update based on event type
+    # Update based on event type — aligned with the new lifecycle vocabulary
+    # (pending → paid → shipped → delivered → returned).
     if event_type == "PAYMENT.CAPTURE.COMPLETED":
         payment_status = "completed"
-        order_status = "confirmed"
+        order_status = "paid"
     elif event_type == "PAYMENT.CAPTURE.DENIED":
         payment_status = "failed"
         order_status = "payment_failed"
     elif event_type == "PAYMENT.CAPTURE.REFUNDED":
         payment_status = "refunded"
-        order_status = "refunded"
+        order_status = "returned"
     else:
         return success({"message": "Acknowledged"})
 

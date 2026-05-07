@@ -62,7 +62,8 @@ def handler(event, context):
         ":total": total,
         ":paymentMethod": payment_method,
         ":paymentStatus": "paid",
-        ":orderStatus": "confirmed",
+        # Aligned with the new lifecycle: pending → paid → shipped → delivered.
+        ":orderStatus": "paid",
         ":userEmail": customer.get("email", ""),
         ":updatedAt": now,
         ":createdAt": created_at,
@@ -94,7 +95,7 @@ def handler(event, context):
         "total": total,
         "paymentMethod": payment_method,
         "paymentStatus": "paid",
-        "orderStatus": "confirmed",
+        "orderStatus": "paid",
         "paypalOrderId": paypal_order_id,
         "paypalCaptureId": paypal_capture_id,
         "paypalCaptureStatus": paypal_capture_status,

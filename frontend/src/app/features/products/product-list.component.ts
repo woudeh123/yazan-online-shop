@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ProductService } from '../../core/services/product.service';
+import { CartService } from '../../core/services/cart.service';
 import { Product } from '../../shared/models/product.model';
 
 @Component({
@@ -20,7 +21,7 @@ export class ProductListComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
-  constructor(private productService: ProductService, private router: Router) { }
+  constructor(private productService: ProductService, private router: Router, private cartService: CartService) { }
 
   viewProduct(id: string): void {
     this.router.navigate(['/products', id]);
@@ -63,29 +64,22 @@ export class ProductListComponent implements OnInit, OnDestroy {
 
   addToCart(product: Product): void {
     if (this.stockOf(product) <= 0) return;
-    const cartStr = localStorage.getItem('cart');
-    const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
-    if (!cart.find(p => p.id === product.id)) {
-      cart.push(product);
-      localStorage.setItem('cart', JSON.stringify(cart));
+    if (this.cartService.add(product)) {
       this.addedToCart.emit();
     }
   }
 
   isInCart(productId: string): boolean {
-    const cartStr = localStorage.getItem('cart');
-    const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
-    return cart.some(p => p.id === productId);
+    return this.cartService.has(productId);
   }
 
   private cleanCart(): void {
-    const cartStr = localStorage.getItem('cart');
-    if (!cartStr) return;
-    const cart: Product[] = JSON.parse(cartStr);
+    const cart = this.cartService.getItems();
+    if (!cart.length) return;
     const availableIds = new Set(this.products.map(p => p.id));
     const filtered = cart.filter(p => availableIds.has(p.id));
     if (filtered.length !== cart.length) {
-      localStorage.setItem('cart', JSON.stringify(filtered));
+      this.cartService.setItems(filtered);
       this.addedToCart.emit();
     }
   }

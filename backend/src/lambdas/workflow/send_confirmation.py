@@ -2,12 +2,41 @@
 
 import html
 import os
+from datetime import datetime, timezone
 
 import boto3
+from botocore.exceptions import ClientError
 
 ses = boto3.client("ses")
+dynamodb = boto3.resource("dynamodb")
+ORDERS_TABLE = os.environ.get("ORDERS_TABLE", "")
 FROM_EMAIL = os.environ.get("SES_EMAIL_FROM", "")
+FROM_NAME = os.environ.get("SES_FROM_NAME", "OUDEH Shop")
+FROM_SOURCE = f"{FROM_NAME} <{FROM_EMAIL}>" if FROM_EMAIL else ""
 SELLER_EMAIL = os.environ.get("SELLER_EMAIL", "") or FROM_EMAIL
+
+
+def _claim_send(user_id: str, order_id: str) -> bool:
+    """Atomically mark the order as confirmation-sent. Returns False if another
+    invocation already claimed it (i.e. we should skip sending)."""
+    if not ORDERS_TABLE or not user_id or not order_id:
+        return True
+    try:
+        dynamodb.Table(ORDERS_TABLE).update_item(
+            Key={"userId": user_id, "orderId": order_id},
+            UpdateExpression="SET confirmationSent = :true, confirmationSentAt = :now",
+            ConditionExpression="attribute_not_exists(confirmationSent) OR confirmationSent = :false",
+            ExpressionAttributeValues={
+                ":true": True,
+                ":false": False,
+                ":now": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+        return True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
 
 
 def _esc(value) -> str:
@@ -38,7 +67,7 @@ def _items_html(items: list) -> str:
 
 def _send_customer_email(to_email: str, order_id: str, total) -> None:
     ses.send_email(
-        Source=FROM_EMAIL,
+        Source=FROM_SOURCE,
         Destination={"ToAddresses": [to_email]},
         Message={
             "Subject": {"Data": f"Order Confirmation - {order_id}"},
@@ -84,7 +113,7 @@ def _send_seller_email(payload: dict) -> None:
     )
 
     ses.send_email(
-        Source=FROM_EMAIL,
+        Source=FROM_SOURCE,
         Destination={"ToAddresses": [SELLER_EMAIL]},
         Message={
             "Subject": {"Data": f"[OUDEH] Neue Bestellung {order_id} — €{total}"},
@@ -98,11 +127,16 @@ def handler(event, context):
     payload = event.get("Payload", event)
     customer = payload.get("customer", {})
     to_email = customer.get("email")
+    user_id = payload.get("userId", "")
     order_id = payload.get("orderId", "N/A")
     total = payload.get("total", 0)
 
     if not FROM_EMAIL:
         return {"emailSent": False, "reason": "SES_EMAIL_FROM not configured"}
+
+    if not _claim_send(user_id, order_id):
+        print(f"Confirmation for {order_id} already sent — skipping duplicate")
+        return {"emailSent": False, "skipped": True, "reason": "already sent"}
 
     customer_sent = False
     seller_sent = False

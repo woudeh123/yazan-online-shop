@@ -56,6 +56,70 @@
             </ul>
           </div>
 
+          <div *ngIf="order.trackingNumber" class="order-card__section">
+            <h4>Versand</h4>
+            <p>
+              {{ order.carrier || 'Versanddienstleister' }}: <strong>{{ order.trackingNumber }}</strong><br>
+              <a *ngIf="trackingUrl(order) as url" [href]="url" target="_blank" rel="noopener">Sendung verfolgen ↗</a>
+            </p>
+          </div>
+
+          <div *ngIf="(order.statusHistory || []).length > 0" class="order-card__section">
+            <h4>Verlauf</h4>
+            <ul class="order-card__items">
+              <li *ngFor="let h of order.statusHistory">
+                <span><strong>{{ statusLabelFor(h.status) }}</strong> · {{ formatDate(h.timestamp) }}</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Feedback (only after delivered/returned) -->
+          <div *ngIf="canLeaveFeedback(order)" class="order-card__section order-card__feedback">
+            <h4>Dein Feedback</h4>
+            <ng-container *ngIf="feedbackDrafts[order.orderId] as draft">
+              <p *ngIf="!draft.loaded"><em>Wird geladen …</em></p>
+
+              <div *ngIf="draft.loaded">
+                <div class="order-card__stars" role="radiogroup" aria-label="Bewertung">
+                  <button *ngFor="let n of [1,2,3,4,5]"
+                          type="button"
+                          class="order-card__star"
+                          [class.order-card__star--on]="n <= draft.rating"
+                          [disabled]="!!draft.existing || draft.submitting"
+                          (click)="setRating(order.orderId, n)"
+                          [attr.aria-label]="n + ' Sterne'">
+                    ★
+                  </button>
+                </div>
+
+                <textarea *ngIf="!draft.existing"
+                          [(ngModel)]="draft.comment"
+                          maxlength="2000"
+                          rows="3"
+                          placeholder="Optionaler Kommentar"
+                          [disabled]="draft.submitting"
+                          class="order-card__textarea"></textarea>
+
+                <p *ngIf="draft.error" class="order-card__error">{{ draft.error }}</p>
+                <p *ngIf="draft.success" class="order-card__success">{{ draft.success }}</p>
+
+                <ng-container *ngIf="draft.existing; else feedbackForm">
+                  <p class="order-card__feedback-existing">
+                    <em>Eingereicht am {{ formatDate(draft.existing.createdAt) }}.</em>
+                  </p>
+                  <p *ngIf="draft.existing.comment">{{ draft.existing.comment }}</p>
+                </ng-container>
+                <ng-template #feedbackForm>
+                  <button type="button" class="btn btn--primary btn--sm"
+                          (click)="submitFeedback(order.orderId)"
+                          [disabled]="draft.submitting">
+                    {{ draft.submitting ? 'Wird gesendet …' : 'Feedback abschicken' }}
+                  </button>
+                </ng-template>
+              </div>
+            </ng-container>
+          </div>
+
           <div class="order-card__section order-card__section--total">
             <span>Gesamt</span>
             <strong>{{ formatPrice(order.total) }}</strong>

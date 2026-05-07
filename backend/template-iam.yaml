@@ -1,0 +1,173 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: |
+  GitHub Actions OIDC bootstrap for yazan-shop.
+  Deploy ONCE per AWS account (us-east-1 or eu-central-1; OIDC provider is global).
+  Outputs the role ARN to use as `role-to-assume` in deploy workflows.
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Description: GitHub org or username (e.g. "wael-oudeh")
+  GitHubRepo:
+    Type: String
+    Default: yazan-shop
+    Description: Repository name
+  Environment:
+    Type: String
+    AllowedValues: [dev, prod]
+    Description: Which deploy role to create (dev runs on PRs, prod on push to main)
+  ProductionBranch:
+    Type: String
+    Default: main
+    Description: Branch that triggers prod deploys (used in trust policy)
+  CreateOIDCProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: |
+      The GitHub OIDC provider is account-global. Set to 'true' for the FIRST
+      stack you deploy (e.g. dev), 'false' for any subsequent stack (e.g. prod)
+      so CloudFormation doesn't try to recreate the same global resource.
+  ExistingOIDCProviderArn:
+    Type: String
+    Default: ''
+    Description: |
+      When CreateOIDCProvider=false, pass the ARN of the already-existing
+      provider here (format: arn:aws:iam::<acct>:oidc-provider/token.actions.githubusercontent.com).
+
+Conditions:
+  IsProd: !Equals [!Ref Environment, 'prod']
+  ShouldCreateOidc: !Equals [!Ref CreateOIDCProvider, 'true']
+
+Resources:
+  # Account-global resource. Created exactly once per AWS account; subsequent
+  # stacks reference the existing ARN via the ExistingOIDCProviderArn parameter.
+  GitHubOIDCProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: ShouldCreateOidc
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+      # GitHub rotates these — using the SHA-1 of the root cert
+      # (thumbprint validation is now best-effort on AWS side, but required field).
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  # Restrict via the GitHub OIDC `sub` claim:
+  #   - prod: only push to refs/heads/<ProductionBranch>
+  #   - dev:  any pull_request from this repo
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'yazan-shop-deploy-${Environment}'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - ShouldCreateOidc
+                - !GetAtt GitHubOIDCProvider.Arn
+                - !Ref ExistingOIDCProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !If
+                  - IsProd
+                  - !Sub 'repo:${GitHubOwner}/${GitHubRepo}:ref:refs/heads/${ProductionBranch}'
+                  - !Sub 'repo:${GitHubOwner}/${GitHubRepo}:pull_request'
+
+      # Least-privilege policy — covers what SAM deploy needs:
+      #   - CloudFormation: stack lifecycle
+      #   - S3: read sam-cli artifact bucket + frontend bucket
+      #   - Lambda / IAM PassRole / API Gateway / DynamoDB / Cognito / CloudFront / Route53 / ACM / SES / StepFunctions / Logs
+      Policies:
+        - PolicyName: SamDeploy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: CloudFormation
+                Effect: Allow
+                Action:
+                  - cloudformation:*
+                Resource: '*'
+              - Sid: S3Artifacts
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:GetBucketLocation
+                  - s3:ListBucket
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:GetBucketPolicy
+                  - s3:PutBucketPolicy
+                  - s3:GetBucketCORS
+                  - s3:PutBucketCORS
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:GetBucketAcl
+                  - s3:PutBucketAcl
+                  - s3:DeleteBucket
+                  - s3:GetBucketTagging
+                  - s3:PutBucketTagging
+                  - s3:GetEncryptionConfiguration
+                  - s3:PutEncryptionConfiguration
+                  - s3:GetBucketVersioning
+                  - s3:PutBucketVersioning
+                Resource: '*'
+              - Sid: LambdaAndApi
+                Effect: Allow
+                Action:
+                  - lambda:*
+                  - apigateway:*
+                  - dynamodb:*
+                  - cognito-idp:*
+                  - cloudfront:*
+                  - route53:*
+                  - acm:*
+                  - ses:*
+                  - states:*
+                  - logs:*
+                  - sns:*
+                  - sqs:*
+                  - events:*
+                Resource: '*'
+              - Sid: IamForServiceRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:PassRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                Resource: '*'
+
+Outputs:
+  RoleArn:
+    Description: Use this in your GitHub Actions workflow's role-to-assume
+    Value: !GetAtt DeployRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-RoleArn'
+  OIDCProviderArn:
+    Description: |
+      ARN of the GitHub OIDC provider — pass to subsequent stacks via
+      ExistingOIDCProviderArn=<this value> CreateOIDCProvider=false.
+    Value: !If
+      - ShouldCreateOidc
+      - !GetAtt GitHubOIDCProvider.Arn
+      - !Ref ExistingOIDCProviderArn

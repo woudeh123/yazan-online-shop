@@ -12,6 +12,13 @@ const networkRetry = {
   }
 };
 
+export interface PresignedUpload {
+  uploadUrl: string;
+  fields: Record<string, string>;
+  imageUrl: string;
+  maxBytes: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -40,18 +47,26 @@ export class ProductService {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
-  getUploadUrl(filename: string, contentType: string): Observable<{ uploadUrl: string; imageUrl: string }> {
-    return this.http.post<{ uploadUrl: string; imageUrl: string }>(
+  /**
+   * Backend now returns a presigned POST (not PUT) — that lets S3 enforce
+   * Content-Type and a max content-length-range at the storage layer.
+   */
+  getUploadUrl(filename: string, contentType: string): Observable<PresignedUpload> {
+    return this.http.post<PresignedUpload>(
       `${this.apiUrl}/upload-url`,
-      { filename, contentType }
+      { filename, contentType },
     );
   }
 
-  uploadToS3(uploadUrl: string, file: File): Observable<void> {
-    // Use HttpClient directly — the auth interceptor skips non-API URLs,
-    // so no Authorization header is added to the presigned S3 request.
-    return this.http.put<void>(uploadUrl, file, {
-      headers: { 'Content-Type': file.type }
-    });
+  /**
+   * Multipart POST to S3. The auth interceptor skips non-API URLs so no
+   * Authorization header leaks into the cross-origin S3 request.
+   */
+  uploadToS3(presigned: PresignedUpload, file: File): Observable<void> {
+    const form = new FormData();
+    Object.entries(presigned.fields).forEach(([k, v]) => form.append(k, v));
+    // The "file" field name is what S3 expects for presigned POST uploads.
+    form.append('file', file, file.name);
+    return this.http.post<void>(presigned.uploadUrl, form);
   }
 }

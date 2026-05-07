@@ -17,6 +17,7 @@ export class AuthComponent {
   name = '';
   confirmCode = '';
   newPassword = '';
+  rememberMe = false;
   errorMessage = '';
   loading = false;
   successMessage = '';
@@ -33,7 +34,7 @@ export class AuthComponent {
     this.errorMessage = '';
 
     try {
-      await this.auth.signIn(this.email.trim(), this.password);
+      await this.auth.signIn(this.email.trim(), this.password, this.rememberMe);
       const user = this.auth.currentUser;
       if (user?.groups?.includes('admin')) {
         await this.router.navigate(['/admin']);

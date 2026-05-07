@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { AuthService } from './core/services/auth.service';
+import { CartService } from './core/services/cart.service';
 
 @Component({
   selector: 'app-root',
@@ -11,7 +12,7 @@ export class AppComponent {
   showToast = false;
   toastMessage = '';
 
-  constructor(public auth: AuthService) {}
+  constructor(public auth: AuthService, public cart: CartService) {}
 
   toast(message: string): void {
     this.toastMessage = message;

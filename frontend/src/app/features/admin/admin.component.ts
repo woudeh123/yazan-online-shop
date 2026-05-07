@@ -2,12 +2,21 @@ import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/cor
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductService } from '../../core/services/product.service';
-import { OrderService, Order } from '../../core/services/order.service';
+import {
+  OrderService,
+  Order,
+  UpdateOrderStatusRequest,
+  FeedbackEntry,
+} from '../../core/services/order.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
 
 const MAX_IMAGES = 15;
 const MAX_SIZE_MB = 10;
+const ORDER_STATUSES: UpdateOrderStatusRequest['status'][] = [
+  'pending', 'paid', 'shipped', 'delivered', 'returned', 'cancelled'
+];
+const CARRIERS = ['DHL', 'DPD', 'Hermes', 'UPS', 'GLS', 'FedEx'];
 
 @Component({
   selector: 'app-admin',
@@ -24,6 +33,26 @@ export class AdminComponent implements OnInit, OnDestroy {
   ordersLoading = false;
   ordersError = '';
   expandedOrderId: string | null = null;
+
+  // Per-order status edit state, keyed by orderId. Lives in the component so
+  // an inline edit on one order doesn't clobber another row's draft.
+  statusDraft: Record<string, {
+    status: UpdateOrderStatusRequest['status'];
+    trackingNumber: string;
+    carrier: string;
+    note: string;
+    saving: boolean;
+    error: string;
+    success: string;
+  }> = {};
+
+  // Lazily-loaded feedback per order — fetched the first time the admin
+  // expands an order's details so we don't slam the API on page load.
+  feedbackByOrder: Record<string, FeedbackEntry[]> = {};
+  feedbackLoading: Record<string, boolean> = {};
+
+  readonly orderStatuses = ORDER_STATUSES;
+  readonly carriers = CARRIERS;
 
   // Form fields
   formName = '';
@@ -72,6 +101,73 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   toggleOrder(orderId: string): void {
     this.expandedOrderId = this.expandedOrderId === orderId ? null : orderId;
+    if (this.expandedOrderId === orderId) {
+      this.ensureStatusDraft(orderId);
+      this.loadFeedback(orderId);
+    }
+  }
+
+  private ensureStatusDraft(orderId: string): void {
+    if (this.statusDraft[orderId]) return;
+    const order = this.orders.find(o => o.orderId === orderId);
+    this.statusDraft[orderId] = {
+      status: (order?.orderStatus as UpdateOrderStatusRequest['status']) || 'pending',
+      trackingNumber: order?.trackingNumber || '',
+      carrier: order?.carrier || '',
+      note: '',
+      saving: false,
+      error: '',
+      success: '',
+    };
+  }
+
+  loadFeedback(orderId: string): void {
+    if (this.feedbackByOrder[orderId] !== undefined) return;
+    this.feedbackLoading[orderId] = true;
+    this.orderService.listFeedback(orderId).subscribe({
+      next: (res) => {
+        this.feedbackByOrder[orderId] = res.feedback || [];
+        this.feedbackLoading[orderId] = false;
+      },
+      error: () => {
+        this.feedbackByOrder[orderId] = [];
+        this.feedbackLoading[orderId] = false;
+      }
+    });
+  }
+
+  saveStatus(orderId: string): void {
+    const draft = this.statusDraft[orderId];
+    if (!draft) return;
+    if (draft.status === 'shipped' && !draft.trackingNumber.trim()) {
+      draft.error = 'Bei Status "shipped" ist eine Sendungsnummer Pflicht.';
+      return;
+    }
+    draft.saving = true;
+    draft.error = '';
+    draft.success = '';
+    this.orderService.updateOrderStatus(orderId, {
+      status: draft.status,
+      trackingNumber: draft.trackingNumber.trim() || undefined,
+      carrier: draft.carrier.trim() || undefined,
+      note: draft.note.trim() || undefined,
+    }).subscribe({
+      next: () => {
+        draft.saving = false;
+        draft.success = 'Status aktualisiert.';
+        draft.note = '';
+        this.loadOrders();
+      },
+      error: (err: any) => {
+        draft.saving = false;
+        draft.error = err?.error?.error || 'Fehler beim Speichern.';
+      }
+    });
+  }
+
+  formatStars(rating: number): string {
+    const r = Math.max(0, Math.min(5, Math.round(rating)));
+    return '★'.repeat(r) + '☆'.repeat(5 - r);
   }
 
   formatDate(value: string): string {
@@ -258,11 +354,11 @@ export class AdminComponent implements OnInit, OnDestroy {
   private async uploadPending(): Promise<string[]> {
     const urls: string[] = [];
     for (const file of this.pendingFiles) {
-      const { uploadUrl, imageUrl } = await firstValueFrom(
-        this.productService.getUploadUrl(file.name, file.type)
+      const presigned = await firstValueFrom(
+        this.productService.getUploadUrl(file.name, file.type),
       );
-      await firstValueFrom(this.productService.uploadToS3(uploadUrl, file));
-      urls.push(imageUrl);
+      await firstValueFrom(this.productService.uploadToS3(presigned, file));
+      urls.push(presigned.imageUrl);
     }
     return urls;
   }
