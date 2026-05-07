@@ -11,6 +11,7 @@ import { LegalComponent } from './features/legal/legal.component';
 import { AdminComponent } from './features/admin/admin.component';
 import { AuthComponent } from './features/auth/auth.component';
 import { MyOrdersComponent } from './features/orders/my-orders.component';
+import { ShopReviewsComponent } from './features/reviews/shop-reviews.component';
 import { CoreModule } from './core/core.module';
 import { SharedModule } from './shared/shared.module';
 import { AppRoutingModule } from './app-routing.module';
@@ -27,7 +28,8 @@ import { AuthGuard } from './auth.guard';
     LegalComponent,
     AdminComponent,
     AuthComponent,
-    MyOrdersComponent
+    MyOrdersComponent,
+    ShopReviewsComponent
   ],
   imports: [
     BrowserModule,

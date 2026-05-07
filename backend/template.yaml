@@ -62,6 +62,7 @@ Globals:
         PRODUCTS_TABLE: !Ref ProductsTable
         ORDERS_TABLE: !Ref OrdersTable
         ORDER_FEEDBACK_TABLE: !Ref OrderFeedbackTable
+        SHOP_REVIEWS_TABLE: !Ref ShopReviewsTable
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
         FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
@@ -183,6 +184,22 @@ Resources:
           KeyType: HASH
         - AttributeName: userId
           KeyType: RANGE
+
+  # General shop reviews ("Trustpilot-style"). One row per customer (PK=userId)
+  # so updating overwrites — admin moderates by deleting offending entries.
+  ShopReviewsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-reviews-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
 
   # ============================================================================
   # LAMBDA LAYER
@@ -918,6 +935,96 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /orders/{orderId}/note
             Method: PATCH
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS - SHOP REVIEWS (general customer testimonials)
+  # ============================================================================
+  SubmitReviewFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-submit-review-${Environment}'
+      Handler: submit_review.handler
+      CodeUri: src/lambdas/reviews/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShopReviewsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /reviews
+            Method: POST
+
+  ListReviewsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-list-reviews-${Environment}'
+      Handler: list_reviews.handler
+      CodeUri: src/lambdas/reviews/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ShopReviewsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /reviews
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+  GetMyReviewFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-get-my-review-${Environment}'
+      Handler: get_my_review.handler
+      CodeUri: src/lambdas/reviews/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ShopReviewsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /reviews/me
+            Method: GET
+
+  AdminListReviewsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-admin-list-reviews-${Environment}'
+      Handler: admin_list_reviews.handler
+      CodeUri: src/lambdas/reviews/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ShopReviewsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/reviews
+            Method: GET
+
+  DeleteReviewFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-delete-review-${Environment}'
+      Handler: delete_review.handler
+      CodeUri: src/lambdas/reviews/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShopReviewsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/reviews/{userId}
+            Method: DELETE
 
   # ============================================================================
   # CUSTOM DOMAIN (conditional on DomainName)

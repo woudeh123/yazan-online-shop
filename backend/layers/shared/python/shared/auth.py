@@ -18,6 +18,14 @@ def get_user_email(event: dict) -> str | None:
         return None
 
 
+def get_user_name(event: dict) -> str | None:
+    """Display name from the Cognito 'name' attribute (set at sign-up)."""
+    try:
+        return event["requestContext"]["authorizer"]["jwt"]["claims"].get("name")
+    except (KeyError, TypeError):
+        return None
+
+
 def get_user_groups(event: dict) -> list[str]:
     try:
         groups = event["requestContext"]["authorizer"]["jwt"]["claims"].get(
