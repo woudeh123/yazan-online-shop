@@ -14,6 +14,7 @@ export class AuthComponent {
   mode: 'login' | 'register' | 'confirm' | 'forgot' | 'reset' = 'login';
   email = '';
   password = '';
+  passwordConfirm = '';
   name = '';
   confirmCode = '';
   newPassword = '';
@@ -60,12 +61,17 @@ export class AuthComponent {
       this.errorMessage = 'Bitte alle Felder ausfüllen.';
       return;
     }
+    if (this.password !== this.passwordConfirm) {
+      this.errorMessage = 'Die Passwörter stimmen nicht überein.';
+      return;
+    }
 
     this.loading = true;
     this.errorMessage = '';
 
     try {
       await this.auth.signUp(this.email.trim(), this.password, this.name.trim());
+      this.passwordConfirm = '';
       this.mode = 'confirm';
       this.successMessage = 'Registrierung erfolgreich! Prüfe deine E-Mails für den Bestätigungscode.';
     } catch (err: any) {
@@ -168,12 +174,14 @@ export class AuthComponent {
     this.mode = 'register';
     this.errorMessage = '';
     this.successMessage = '';
+    this.passwordConfirm = '';
   }
 
   switchToLogin(): void {
     this.mode = 'login';
     this.errorMessage = '';
     this.successMessage = '';
+    this.passwordConfirm = '';
   }
 
   switchToForgot(): void {
