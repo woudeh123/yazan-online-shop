@@ -9,6 +9,13 @@ from decimal import Decimal
 import boto3
 
 from shared.auth import get_user_email, get_user_id
+from shared.coupons import (
+    coupon_is_active,
+    discount_for,
+    fetch_coupon,
+    increment_usage,
+    normalize_code,
+)
 from shared.dynamodb import get_products_table
 from shared.response import error, parse_body, success
 from shared.validation import (
@@ -111,7 +118,28 @@ def handler(event, context):
         )
 
     shipping = Decimal("0")
-    total = subtotal + shipping
+
+    # Optional discount code — server-side re-validation so a tampered client
+    # can't sneak a free order past us.
+    coupon_code = normalize_code(body.get("couponCode"))
+    discount = Decimal("0")
+    coupon_meta = None
+    if coupon_code:
+        coupon = fetch_coupon(coupon_code)
+        is_valid, reason = coupon_is_active(coupon)
+        if not is_valid:
+            return error(reason or "Coupon ungültig.", 400)
+        discount = discount_for(coupon, subtotal)
+        coupon_meta = {
+            "code": coupon_code,
+            "type": coupon.get("type"),
+            "value": float(coupon.get("value", 0) or 0),
+            "discount": float(discount),
+        }
+
+    total = subtotal - discount + shipping
+    if total < 0:
+        total = Decimal("0")
 
     order_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
@@ -123,6 +151,9 @@ def handler(event, context):
         "items": order_items,
         "customer": customer,
         "subtotal": float(subtotal),
+        "discount": float(discount),
+        "couponCode": coupon_code or None,
+        "couponMeta": coupon_meta,
         "shipping": float(shipping),
         "total": float(total),
         "paymentMethod": payment_method,
@@ -138,11 +169,20 @@ def handler(event, context):
             input=json.dumps(workflow_input, cls=DecimalEncoder),
         )
 
+        # Best-effort usage counter — if it fails (race / DDB blip), the order
+        # is already saved so we don't fail the customer's checkout for it.
+        if coupon_code:
+            try:
+                increment_usage(coupon_code)
+            except Exception as e:
+                print(f"coupon usage increment failed for {coupon_code}: {e}")
+
         return success(
             {
                 "orderId": order_id,
                 "status": "confirmed",
                 "total": float(total),
+                "discount": float(discount),
             },
             201,
         )

@@ -4,6 +4,7 @@ import { Product } from '../../shared/models/product.model';
 import { PaypalService } from '../../core/services/paypal.service';
 import { OrderService } from '../../core/services/order.service';
 import { CartService } from '../../core/services/cart.service';
+import { CouponService, ValidatedCoupon } from '../../core/services/coupon.service';
 import { environment } from '../../../environments/environment';
 
 declare var paypal: any;
@@ -45,12 +46,19 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     city: ''
   };
 
+  // Coupon UI state
+  couponCode = '';
+  couponApplied: ValidatedCoupon | null = null;
+  couponError = '';
+  couponChecking = false;
+
   constructor(
     private ngZone: NgZone,
     private router: Router,
     private paypalService: PaypalService,
     private orderService: OrderService,
-    private cartService: CartService
+    private cartService: CartService,
+    private couponService: CouponService,
   ) {}
 
   goToProducts(): void {
@@ -93,8 +101,46 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     return 0;
   }
 
+  get discount(): number {
+    return this.couponApplied?.discount || 0;
+  }
+
   get total(): number {
-    return this.subtotal + this.shipping;
+    return Math.max(0, this.subtotal + this.shipping - this.discount);
+  }
+
+  applyCoupon(): void {
+    const code = (this.couponCode || '').trim();
+    if (!code || this.couponChecking) return;
+    this.couponChecking = true;
+    this.couponError = '';
+    this.couponService.validate(code, this.subtotal).subscribe({
+      next: (res) => {
+        this.couponApplied = res;
+        this.couponChecking = false;
+        // Re-render PayPal so the new total is reflected in the next click.
+        this.invalidatePaypal();
+      },
+      error: (err) => {
+        this.couponApplied = null;
+        this.couponError = err?.error?.error || 'Code ungültig.';
+        this.couponChecking = false;
+      },
+    });
+  }
+
+  clearCoupon(): void {
+    this.couponCode = '';
+    this.couponApplied = null;
+    this.couponError = '';
+    this.invalidatePaypal();
+  }
+
+  private invalidatePaypal(): void {
+    if (this.paypalRendered && this.paypalButtonContainer?.nativeElement) {
+      this.paypalButtonContainer.nativeElement.innerHTML = '';
+      this.paypalRendered = false;
+    }
   }
 
   get isFormValid(): boolean {
@@ -132,8 +178,9 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     this.orderService.createOrder({
       items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
       customer: { ...this.customer },
-      paymentMethod: 'bank_transfer'
-    }).subscribe({
+      paymentMethod: 'bank_transfer',
+      couponCode: this.couponApplied?.code,
+    } as any).subscribe({
       next: (res: any) => {
         this.processing = false;
         this.confirmedOrderId = res?.orderId || '';
@@ -203,8 +250,9 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         // Call our backend to create the PayPal order
         return this.paypalService.createOrder({
           items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
-          customer: { ...this.customer }
-        }).toPromise().then((res: any) => {
+          customer: { ...this.customer },
+          couponCode: this.couponApplied?.code,
+        } as any).toPromise().then((res: any) => {
           // Store orderId for capture
           (this as any)._pendingOrderId = res.orderId;
           return res.paypalOrderId;

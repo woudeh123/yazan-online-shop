@@ -10,6 +10,7 @@ import {
   FeedbackEntry,
 } from '../../core/services/order.service';
 import { AdminShopReview, ReviewService } from '../../core/services/review.service';
+import { AdminCoupon, CouponService } from '../../core/services/coupon.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
 
@@ -64,6 +65,15 @@ export class AdminComponent implements OnInit, OnDestroy {
   shopReviewsError = '';
   reviewDeleting: Record<string, boolean> = {};
 
+  // Coupons section
+  coupons: AdminCoupon[] = [];
+  couponsLoading = false;
+  couponsError = '';
+  couponDeleting: Record<string, boolean> = {};
+  newCoupon = { code: '', type: 'percent' as 'percent' | 'fixed', value: 10, maxUses: null as number | null, expiresAt: '' };
+  creatingCoupon = false;
+  couponCreateError = '';
+
   // Form fields
   formName = '';
   formPrice: number | null = null;
@@ -88,6 +98,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     private productService: ProductService,
     private orderService: OrderService,
     private reviewService: ReviewService,
+    private couponService: CouponService,
     private route: ActivatedRoute,
     public auth: AuthService
   ) {}
@@ -111,6 +122,64 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.loadProducts();
     this.loadOrders();
     this.loadShopReviews();
+    this.loadCoupons();
+  }
+
+  loadCoupons(): void {
+    this.couponsLoading = true;
+    this.couponsError = '';
+    this.couponService.list().subscribe({
+      next: (cs) => { this.coupons = cs; this.couponsLoading = false; },
+      error: () => { this.couponsError = 'Codes konnten nicht geladen werden.'; this.couponsLoading = false; },
+    });
+  }
+
+  createCoupon(): void {
+    if (this.creatingCoupon) return;
+    const c = this.newCoupon;
+    if (!c.code || c.code.trim().length < 3) {
+      this.couponCreateError = 'Code muss mindestens 3 Zeichen haben.';
+      return;
+    }
+    if (!c.value || c.value <= 0) {
+      this.couponCreateError = 'Wert muss > 0 sein.';
+      return;
+    }
+    this.creatingCoupon = true;
+    this.couponCreateError = '';
+    this.couponService.create({
+      code: c.code.trim().toUpperCase(),
+      type: c.type,
+      value: c.value,
+      maxUses: c.maxUses ?? undefined,
+      expiresAt: c.expiresAt || undefined,
+    }).subscribe({
+      next: () => {
+        this.creatingCoupon = false;
+        this.newCoupon = { code: '', type: 'percent', value: 10, maxUses: null, expiresAt: '' };
+        this.loadCoupons();
+      },
+      error: (err) => {
+        this.creatingCoupon = false;
+        this.couponCreateError = err?.error?.error || 'Anlegen fehlgeschlagen.';
+      },
+    });
+  }
+
+  deleteCoupon(code: string): void {
+    if (this.couponDeleting[code]) return;
+    if (!confirm(`Code "${code}" endgültig löschen?`)) return;
+    this.couponDeleting[code] = true;
+    this.couponService.delete(code).subscribe({
+      next: () => {
+        this.coupons = this.coupons.filter(c => c.code !== code);
+        this.couponDeleting[code] = false;
+      },
+      error: () => {
+        this.couponDeleting[code] = false;
+        this.couponsError = 'Löschen fehlgeschlagen.';
+      },
+    });
   }
 
   loadShopReviews(): void {

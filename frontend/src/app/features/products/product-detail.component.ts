@@ -1,7 +1,8 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
+import { SeoService } from '../../core/services/seo.service';
 import { Product } from '../../shared/models/product.model';
 
 @Component({
@@ -9,8 +10,9 @@ import { Product } from '../../shared/models/product.model';
   templateUrl: './product-detail.component.html',
   styleUrls: ['./product-detail.component.scss']
 })
-export class ProductDetailComponent implements OnInit {
+export class ProductDetailComponent implements OnInit, OnDestroy {
   product: Product | null = null;
+  related: Product[] = [];
   loading = true;
   error: string | null = null;
   selectedImageIndex = 0;
@@ -21,25 +23,63 @@ export class ProductDetailComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private productService: ProductService,
-    private cartService: CartService
+    private cartService: CartService,
+    private seo: SeoService,
   ) {}
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) {
-      this.router.navigate(['/products']);
-      return;
-    }
+    // Re-fetch every time the route param changes — covers the case where the
+    // user clicks a "related product" without unmounting this component.
+    this.route.paramMap.subscribe(params => {
+      const id = params.get('id');
+      if (!id) {
+        this.router.navigate(['/products']);
+        return;
+      }
+      this.loadProduct(id);
+    });
+  }
+
+  ngOnDestroy(): void {
+    // Avoid leaking the product JSON-LD into the next page Google crawls.
+    this.seo.removeProductSchema();
+  }
+
+  private loadProduct(id: string): void {
+    this.loading = true;
+    this.error = null;
+    this.product = null;
+    this.related = [];
+    this.selectedImageIndex = 0;
+    this.quantity = 1;
+
     this.productService.getProductById(id).subscribe({
       next: (product) => {
         this.product = product;
         this.loading = false;
+        // SEO + Open Graph: page title, meta description, share image, JSON-LD
+        this.seo.setPage({
+          title: product.name,
+          description: product.description?.slice(0, 160) || product.name,
+          imageUrl: product.images?.[0],
+          type: 'product',
+        });
+        this.seo.setProductSchema(product);
       },
       error: () => {
         this.error = 'Produkt konnte nicht geladen werden.';
         this.loading = false;
       }
     });
+
+    this.productService.getRelatedProducts(id).subscribe({
+      next: (rs) => { this.related = rs; },
+      error: () => { /* non-essential */ },
+    });
+  }
+
+  goToProduct(id: string): void {
+    this.router.navigate(['/products', id]);
   }
 
   selectImage(index: number): void {

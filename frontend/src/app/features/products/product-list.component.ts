@@ -6,6 +6,7 @@ import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
 import { WishlistService } from '../../core/services/wishlist.service';
 import { AuthService } from '../../core/services/auth.service';
+import { SeoService } from '../../core/services/seo.service';
 import { Product } from '../../shared/models/product.model';
 
 type SortOption = 'newest' | 'name' | 'price-asc' | 'price-desc';
@@ -45,6 +46,7 @@ export class ProductListComponent implements OnInit, OnDestroy {
     private cartService: CartService,
     public wishlist: WishlistService,
     public auth: AuthService,
+    private seo: SeoService,
   ) { }
 
   viewProduct(id: string): void {
@@ -52,6 +54,11 @@ export class ProductListComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.seo.setPage({
+      title: 'Premium Laptops kaufen',
+      description: 'OUDEH — handverlesene Premium-Laptops von Apple, Lenovo, Dell und mehr. Schneller Versand in Deutschland, kostenloser Versand und einfache Rückgabe.',
+      type: 'website',
+    });
     this.loadProducts();
   }
 

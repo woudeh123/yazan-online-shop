@@ -16,6 +16,7 @@ import { WishlistComponent } from './features/wishlist/wishlist.component';
 import { CookieBannerComponent } from './features/cookie-banner/cookie-banner.component';
 import { AccountComponent } from './features/account/account.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { SocialProofComponent } from './features/social-proof/social-proof.component';
 import { CoreModule } from './core/core.module';
 import { SharedModule } from './shared/shared.module';
 import { AppRoutingModule } from './app-routing.module';
@@ -37,7 +38,8 @@ import { AuthGuard } from './auth.guard';
     WishlistComponent,
     CookieBannerComponent,
     AccountComponent,
-    DashboardComponent
+    DashboardComponent,
+    SocialProofComponent
   ],
   imports: [
     BrowserModule,

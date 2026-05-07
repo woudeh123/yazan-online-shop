@@ -9,6 +9,12 @@ from decimal import Decimal
 import requests
 
 from shared.auth import get_user_email, get_user_id
+from shared.coupons import (
+    coupon_is_active,
+    discount_for,
+    fetch_coupon,
+    normalize_code,
+)
 from shared.dynamodb import get_orders_table, get_products_table
 from shared.response import error, parse_body, success
 from shared.validation import (
@@ -132,7 +138,28 @@ def handler(event, context):
         )
 
     shipping = Decimal("0")
-    total = subtotal + shipping
+
+    # Re-validate the coupon server-side, then re-charge PayPal for the
+    # discounted amount — never trust the client's computed total.
+    coupon_code = normalize_code(body.get("couponCode"))
+    discount = Decimal("0")
+    coupon_meta = None
+    if coupon_code:
+        coupon = fetch_coupon(coupon_code)
+        is_valid, reason = coupon_is_active(coupon)
+        if not is_valid:
+            return error(reason or "Coupon ungültig.", 400)
+        discount = discount_for(coupon, subtotal)
+        coupon_meta = {
+            "code": coupon_code,
+            "type": coupon.get("type"),
+            "value": float(coupon.get("value", 0) or 0),
+            "discount": float(discount),
+        }
+
+    total = subtotal - discount + shipping
+    if total < 0:
+        total = Decimal("0")
 
     # Create order in DynamoDB first
     order_id = str(uuid.uuid4())
@@ -144,6 +171,7 @@ def handler(event, context):
         "items": order_items,
         "customer": customer,
         "subtotal": subtotal,
+        "discount": discount,
         "shipping": shipping,
         "total": total,
         "paymentMethod": "paypal",
@@ -153,6 +181,10 @@ def handler(event, context):
         "createdAt": now,
         "updatedAt": now,
     }
+    if coupon_code:
+        order["couponCode"] = coupon_code
+    if coupon_meta:
+        order["couponMeta"] = coupon_meta
 
     orders_table = get_orders_table()
     orders_table.put_item(Item=order)
@@ -162,6 +194,19 @@ def handler(event, context):
         access_token = _get_paypal_access_token()
         base_url = _get_paypal_base_url()
 
+        # PayPal needs the breakdown to add up exactly: item_total + shipping
+        # - discount = amount.value. Otherwise it returns
+        # UNPROCESSABLE_ENTITY / "ITEM_TOTAL_MISMATCH".
+        breakdown = {
+            "item_total": {"currency_code": "EUR", "value": f"{float(subtotal):.2f}"},
+            "shipping": {"currency_code": "EUR", "value": f"{float(shipping):.2f}"},
+        }
+        if discount > 0:
+            breakdown["discount"] = {
+                "currency_code": "EUR",
+                "value": f"{float(discount):.2f}",
+            }
+
         paypal_order_body = {
             "intent": "CAPTURE",
             "purchase_units": [
@@ -170,16 +215,7 @@ def handler(event, context):
                     "amount": {
                         "currency_code": "EUR",
                         "value": f"{float(total):.2f}",
-                        "breakdown": {
-                            "item_total": {
-                                "currency_code": "EUR",
-                                "value": f"{float(subtotal):.2f}",
-                            },
-                            "shipping": {
-                                "currency_code": "EUR",
-                                "value": f"{float(shipping):.2f}",
-                            },
-                        },
+                        "breakdown": breakdown,
                     },
                     "items": paypal_items,
                 }

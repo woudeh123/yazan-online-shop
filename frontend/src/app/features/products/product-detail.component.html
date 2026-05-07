@@ -90,6 +90,22 @@
       </div>
 
     </div>
+
+    <!-- Related products: same category, max 4 — shown only when there are some
+         to recommend so the page doesn't feel empty for unique items. -->
+    <section *ngIf="related.length > 0" class="related">
+      <h2 class="related__title">Das könnte dich auch interessieren</h2>
+      <div class="related__grid">
+        <article *ngFor="let r of related" class="related__card" (click)="goToProduct(r.id)" tabindex="0">
+          <img [src]="r.images[0]" [alt]="r.name" loading="lazy" />
+          <div class="related__body">
+            <span *ngIf="r.category" class="related__cat">{{ r.category }}</span>
+            <h3>{{ r.name }}</h3>
+            <strong>{{ formatPrice(r.price) }}</strong>
+          </div>
+        </article>
+      </div>
+    </section>
   </div>
 
   <!-- Image lightbox: clicking the dark backdrop closes; clicks on the image

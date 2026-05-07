@@ -314,6 +314,87 @@
       </div>
     </div>
 
+    <!-- Coupon management -->
+    <div class="admin__table-card">
+      <div class="admin__table-header">
+        <h2>Gutscheine</h2>
+        <span class="admin__badge">{{ coupons.length }}</span>
+      </div>
+
+      <div class="admin__coupon-form">
+        <div class="admin__coupon-grid">
+          <label>
+            Code
+            <input type="text" maxlength="32" [(ngModel)]="newCoupon.code"
+                   name="cpcode" class="admin__input" placeholder="z.B. WELCOME10"
+                   (keyup)="newCoupon.code = newCoupon.code.toUpperCase()">
+          </label>
+          <label>
+            Typ
+            <select [(ngModel)]="newCoupon.type" name="cptype" class="admin__input">
+              <option value="percent">Prozent</option>
+              <option value="fixed">Fester Betrag (€)</option>
+            </select>
+          </label>
+          <label>
+            Wert
+            <input type="number" min="1" step="0.01" [(ngModel)]="newCoupon.value"
+                   name="cpvalue" class="admin__input">
+          </label>
+          <label>
+            Max. Einlösungen (optional)
+            <input type="number" min="1" step="1" [(ngModel)]="newCoupon.maxUses"
+                   name="cpmax" class="admin__input" placeholder="unbegrenzt">
+          </label>
+          <label>
+            Läuft ab am (optional)
+            <input type="date" [(ngModel)]="newCoupon.expiresAt"
+                   name="cpexp" class="admin__input">
+          </label>
+        </div>
+        <p *ngIf="couponCreateError" class="admin__error">{{ couponCreateError }}</p>
+        <button type="button" (click)="createCoupon()"
+                class="admin__btn admin__btn--primary" [disabled]="creatingCoupon">
+          {{ creatingCoupon ? 'Wird angelegt…' : 'Code anlegen' }}
+        </button>
+      </div>
+
+      <p *ngIf="couponsError" class="admin__error">{{ couponsError }}</p>
+
+      <div *ngIf="coupons.length > 0" class="admin__table-wrap">
+        <table class="admin__table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Rabatt</th>
+              <th>Verwendet</th>
+              <th>Gültig bis</th>
+              <th>Aktion</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of coupons">
+              <td><strong style="letter-spacing:1px">{{ c.code }}</strong></td>
+              <td>
+                {{ c.type === 'percent' ? c.value + ' %' : formatPrice(c.value) }}
+              </td>
+              <td>
+                {{ c.usedCount || 0 }}<span *ngIf="c.maxUses"> / {{ c.maxUses }}</span>
+              </td>
+              <td>{{ c.expiresAt ? formatDate(c.expiresAt) : '–' }}</td>
+              <td>
+                <button (click)="deleteCoupon(c.code)"
+                        class="admin__btn admin__btn--small admin__btn--danger"
+                        [disabled]="couponDeleting[c.code]">
+                  {{ couponDeleting[c.code] ? '…' : 'Löschen' }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Product Table -->
     <div class="admin__table-card">
       <h2>Alle Produkte</h2>

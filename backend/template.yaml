@@ -64,6 +64,7 @@ Globals:
         ORDER_FEEDBACK_TABLE: !Ref OrderFeedbackTable
         SHOP_REVIEWS_TABLE: !Ref ShopReviewsTable
         WISHLIST_TABLE: !Ref WishlistTable
+        COUPONS_TABLE: !Ref CouponsTable
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
         FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
@@ -200,6 +201,22 @@ Resources:
           AttributeType: S
       KeySchema:
         - AttributeName: userId
+          KeyType: HASH
+
+  # Discount codes. PK is the human-readable code (uppercased + trimmed in code)
+  # so validation is O(1) and we can't end up with case-collisions.
+  CouponsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-coupons-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: code
+          AttributeType: S
+      KeySchema:
+        - AttributeName: code
           KeyType: HASH
 
   # Per-user wishlist. Composite PK lets us query all entries for one user
@@ -525,6 +542,8 @@ Resources:
             TableName: !Ref OrdersTable
         - DynamoDBReadPolicy:
             TableName: !Ref ProductsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CouponsTable
         - StepFunctionsExecutionPolicy:
             StateMachineName: !GetAtt OrderWorkflowStateMachine.Name
       Events:
@@ -571,6 +590,8 @@ Resources:
             TableName: !Ref OrdersTable
         - DynamoDBReadPolicy:
             TableName: !Ref ProductsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref CouponsTable
       Events:
         Api:
           Type: HttpApi
@@ -1150,6 +1171,97 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /admin/sales-dashboard
             Method: GET
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS - PUBLIC SOCIAL PROOF + RELATED PRODUCTS
+  # ============================================================================
+  RecentSalesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-recent-sales-${Environment}'
+      Handler: recent_sales.handler
+      CodeUri: src/lambdas/public/
+      Timeout: 15
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrdersTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /recent-sales
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+  RelatedProductsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-related-products-${Environment}'
+      Handler: related_products.handler
+      CodeUri: src/lambdas/products/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /products/{id}/related
+            Method: GET
+            Auth:
+              Authorizer: NONE
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS - COUPONS / DISCOUNT CODES
+  # ============================================================================
+  ValidateCouponFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-validate-coupon-${Environment}'
+      Handler: validate_coupon.handler
+      CodeUri: src/lambdas/coupons/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref CouponsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /coupons/validate
+            Method: POST
+
+  AdminCouponsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-admin-coupons-${Environment}'
+      Handler: admin_coupons.handler
+      CodeUri: src/lambdas/coupons/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CouponsTable
+      Events:
+        ListApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/coupons
+            Method: GET
+        CreateApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/coupons
+            Method: POST
+        DeleteApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/coupons/{code}
+            Method: DELETE
 
   # ============================================================================
   # CUSTOM DOMAIN (conditional on DomainName)
