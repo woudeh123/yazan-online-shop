@@ -22,7 +22,10 @@ export interface Order {
   orderId: string;
   userId: string;
   items: OrderItem[];
-  customer: {
+  // customer is technically always present in the API response, but historic
+  // rows from before the workflow refactor may be missing it. Templates use
+  // optional chaining so we declare it optional to silence NG8107.
+  customer?: {
     name: string;
     email: string;
     street: string;
