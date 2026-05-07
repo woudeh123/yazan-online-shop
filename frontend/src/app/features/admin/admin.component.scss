@@ -183,6 +183,20 @@
   margin: 0.5rem 0;
 }
 
+.admin__review-stars {
+  color: #f5b301;
+  letter-spacing: 1px;
+  margin-right: 4px;
+}
+
+.admin__review-comment {
+  max-width: 380px;
+  font-size: 0.85rem;
+  color: var(--color-text);
+
+  em { color: var(--color-text-muted); }
+}
+
 .admin__customer-note {
   margin-top: 1rem;
   padding: 0.75rem 1rem;
