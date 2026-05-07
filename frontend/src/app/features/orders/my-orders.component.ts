@@ -31,6 +31,9 @@ export class MyOrdersComponent implements OnInit {
   error = '';
   expandedId: string | null = null;
   feedbackDrafts: Record<string, FeedbackDraft> = {};
+  // Per-order draft for the customer note. The map is keyed by orderId so two
+  // expanded orders don't share state. Initialised lazily on first expand.
+  noteDrafts: Record<string, { value: string; saving: boolean; saved: boolean; error: string }> = {};
 
   constructor(private orderService: OrderService) {}
 
@@ -59,7 +62,44 @@ export class MyOrdersComponent implements OnInit {
     this.expandedId = this.expandedId === id ? null : id;
     if (this.expandedId === id) {
       this.ensureFeedbackDraft(id);
+      this.ensureNoteDraft(id);
     }
+  }
+
+  private ensureNoteDraft(orderId: string): void {
+    if (this.noteDrafts[orderId]) return;
+    const order = this.orders.find(o => o.orderId === orderId);
+    this.noteDrafts[orderId] = {
+      value: order?.customerNote || '',
+      saving: false,
+      saved: false,
+      error: '',
+    };
+  }
+
+  saveNote(orderId: string): void {
+    const draft = this.noteDrafts[orderId];
+    if (!draft || draft.saving) return;
+    draft.saving = true;
+    draft.error = '';
+    draft.saved = false;
+    this.orderService.updateOrderNote(orderId, draft.value.trim()).subscribe({
+      next: (res) => {
+        draft.saving = false;
+        draft.saved = true;
+        // Reflect the saved value back on the local order object so reopening
+        // the panel later shows the persisted note instead of the old one.
+        const order = this.orders.find(o => o.orderId === orderId);
+        if (order) {
+          order.customerNote = res.note;
+          order.customerNoteUpdatedAt = res.updatedAt;
+        }
+      },
+      error: (err) => {
+        draft.saving = false;
+        draft.error = err?.error?.error || 'Notiz konnte nicht gespeichert werden.';
+      }
+    });
   }
 
   private ensureFeedbackDraft(orderId: string): void {
