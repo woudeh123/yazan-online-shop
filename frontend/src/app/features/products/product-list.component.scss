@@ -1,9 +1,87 @@
+// ── Filter bar ──
+.filterbar {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--color-surface, #f7f7f7);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-tertiary, #888);
+
+    input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      outline: none;
+      font-size: 0.95rem;
+      color: var(--color-text);
+    }
+  }
+
+  &__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--color-text-tertiary, #888);
+      font-weight: 600;
+    }
+
+    select, input[type='number'] {
+      padding: 8px 10px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: #fff;
+      font-size: 0.9rem;
+      min-width: 120px;
+    }
+  }
+
+  &__reset {
+    padding: 9px 14px;
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text);
+
+    &:hover {
+      background: var(--color-surface);
+    }
+  }
+}
+
 // ── Products Section ──
 .products {
   &__inner {
     max-width: var(--max-width);
     margin: 0 auto;
-    padding: var(--space-12) var(--space-6);
+    padding: var(--space-6) var(--space-6) var(--space-12);
+  }
+
+  &__count {
+    font-size: 0.85rem;
+    color: var(--color-text-tertiary, #888);
+    margin: 0 0 1rem;
   }
 
   &__loading {
@@ -112,6 +190,27 @@
     text-transform: uppercase;
     letter-spacing: 0.8px;
     border: 1px solid var(--color-border);
+  }
+
+  &__wish {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--color-text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    transition: transform 0.1s, background 0.15s;
+
+    &:hover { transform: scale(1.08); }
+    &--on { color: #e11d48; }
   }
 
   &__body {

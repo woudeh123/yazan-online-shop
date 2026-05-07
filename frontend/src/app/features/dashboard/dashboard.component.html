@@ -1,0 +1,59 @@
+<section class="dashboard">
+  <div class="dashboard__inner">
+    <header class="dashboard__head">
+      <h1>Sales Dashboard</h1>
+      <button type="button" class="btn btn--outline btn--sm" (click)="load()" [disabled]="loading">
+        {{ loading ? 'Lädt …' : 'Aktualisieren' }}
+      </button>
+    </header>
+
+    <p *ngIf="error" class="dashboard__error">{{ error }}</p>
+
+    <div *ngIf="data" class="dashboard__cards">
+      <div class="kpi">
+        <span class="kpi__label">Umsatz heute</span>
+        <strong class="kpi__value">{{ formatPrice(data.revenue.today) }}</strong>
+        <span class="kpi__sub">{{ data.orderCount.today || 0 }} Bestellungen</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Letzte 7 Tage</span>
+        <strong class="kpi__value">{{ formatPrice(data.revenue.last7) }}</strong>
+        <span class="kpi__sub">{{ data.orderCount.last7 || 0 }} Bestellungen</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Letzte 30 Tage</span>
+        <strong class="kpi__value">{{ formatPrice(data.revenue.last30) }}</strong>
+        <span class="kpi__sub">{{ data.orderCount.last30 || 0 }} Bestellungen</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Gesamt</span>
+        <strong class="kpi__value">{{ formatPrice(data.revenue.all) }}</strong>
+        <span class="kpi__sub">{{ data.orderCount.all || 0 }} Bestellungen</span>
+      </div>
+      <div class="kpi kpi--accent">
+        <span class="kpi__label">Ø Bestellwert (30 Tage)</span>
+        <strong class="kpi__value">{{ formatPrice(data.averageOrderValueLast30) }}</strong>
+      </div>
+    </div>
+
+    <div *ngIf="data" class="dashboard__top">
+      <h2>Top-Produkte (letzte 30 Tage)</h2>
+      <table class="dashboard__table">
+        <thead>
+          <tr><th>Produkt</th><th>Verkauft</th><th>Umsatz</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of data.topProductsLast30">
+            <td>{{ p.name }}</td>
+            <td>{{ p.units }}×</td>
+            <td>{{ formatPrice(p.revenue) }}</td>
+          </tr>
+          <tr *ngIf="data.topProductsLast30.length === 0">
+            <td colspan="3" style="text-align:center;color:#888">Noch keine Verkäufe in den letzten 30 Tagen.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="dashboard__hint">Stand: {{ data.generatedAt | date:'dd.MM.yyyy HH:mm' }}</p>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,32 @@
+<section class="wishlist">
+  <div class="wishlist__inner">
+    <h1>Meine Wunschliste</h1>
+
+    <div *ngIf="loading" class="wishlist__loading">Wird geladen …</div>
+    <p *ngIf="error && !loading" class="wishlist__error">{{ error }}</p>
+
+    <div *ngIf="!loading && entries.length === 0 && !error" class="wishlist__empty">
+      <p>Deine Wunschliste ist leer. Klicke auf das Herz bei einem Produkt, um es hier zu speichern.</p>
+      <a routerLink="/products" class="btn btn--primary">Zu den Produkten</a>
+    </div>
+
+    <ul *ngIf="!loading && entries.length > 0" class="wishlist__list">
+      <li *ngFor="let entry of entries" class="wishlist-card">
+        <img [src]="entry.product.images[0]" [alt]="entry.product.name"
+             (click)="view(entry.product.id)" style="cursor:pointer"/>
+        <div class="wishlist-card__body">
+          <h3 (click)="view(entry.product.id)" style="cursor:pointer">{{ entry.product.name }}</h3>
+          <p class="wishlist-card__price">{{ formatPrice(entry.product.price) }}</p>
+          <div class="wishlist-card__actions">
+            <button type="button" (click)="addToCart(entry)" class="btn btn--primary btn--sm">
+              In den Warenkorb
+            </button>
+            <button type="button" (click)="remove(entry.product.id)" class="wishlist-card__remove">
+              Entfernen
+            </button>
+          </div>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>

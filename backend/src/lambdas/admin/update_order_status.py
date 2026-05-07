@@ -14,11 +14,13 @@ from boto3.dynamodb.conditions import Key
 
 from shared.auth import is_admin
 from shared.dynamodb import get_dynamodb, get_orders_table
+from shared.invoice import build_invoice_pdf, invoice_number
 from shared.mail import (
     delivered_email_html,
     returned_email_html,
     shipped_email_html,
     send_html,
+    send_html_with_pdf,
 )
 from shared.response import error, parse_body, success
 
@@ -60,6 +62,23 @@ def _send_status_mail(order: dict, status: str, tracking: str, carrier: str, not
         if status == "shipped":
             html_body = shipped_email_html(name, order_id, tracking, carrier, note)
             subject = f"Deine Bestellung #{order_id[:8]} ist unterwegs"
+            # Attach the German VAT invoice PDF on the shipping mail — this is
+            # the canonical "delivery moment" so the customer keeps the
+            # invoice together with the tracking info. PDF generation failure
+            # falls back to a regular HTML mail so the customer still hears.
+            try:
+                pdf = build_invoice_pdf(order)
+                send_html_with_pdf(
+                    to_email, subject, html_body,
+                    pdf, f"rechnung-{invoice_number(order_id, order.get('createdAt'))}.pdf",
+                )
+                return True, None
+            except Exception as pdf_err:
+                print(f"PDF invoice generation failed for {order_id}: {pdf_err}")
+                # Fall through to plain HTML send so the shipping notification
+                # still goes out even if PDF generation breaks.
+                send_html(to_email, subject, html_body)
+                return True, f"sent without invoice ({pdf_err})"
         elif status == "delivered":
             html_body = delivered_email_html(name, order_id, note)
             subject = f"Deine Bestellung #{order_id[:8]} wurde zugestellt"

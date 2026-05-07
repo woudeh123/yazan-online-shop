@@ -1,0 +1,42 @@
+.account {
+  &__inner {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem;
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      margin: 0 0 1.5rem;
+    }
+  }
+
+  &__card {
+    background: var(--color-surface-elevated, #fff);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1rem;
+
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.05rem;
+    }
+
+    p { margin: 0.4rem 0; line-height: 1.5; font-size: 0.92rem; }
+  }
+
+  &__error {
+    color: #b91c1c;
+    font-size: 0.85rem;
+    margin-top: 0.5rem !important;
+  }
+
+  &__hint {
+    color: var(--color-text-secondary);
+    font-size: 0.82rem !important;
+    margin-top: 0.75rem !important;
+
+    a { color: var(--color-accent, #2563eb); text-decoration: underline; }
+  }
+}

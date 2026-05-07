@@ -82,6 +82,44 @@ def send_html(to_email: str, subject: str, body_html: str) -> None:
     )
 
 
+def send_html_with_pdf(
+    to_email: str, subject: str, body_html: str,
+    pdf_bytes: bytes, pdf_filename: str,
+) -> None:
+    """Send an HTML mail with a PDF attachment via SES SendRawEmail.
+
+    SendEmail can't do attachments, so we have to assemble a MIME message
+    by hand and ship it through SendRawEmail.
+    """
+    from email.mime.application import MIMEApplication
+    from email.mime.multipart import MIMEMultipart
+    from email.mime.text import MIMEText
+
+    if not FROM_SOURCE:
+        raise RuntimeError("SES_EMAIL_FROM is not configured")
+    if not to_email:
+        raise ValueError("recipient email is required")
+
+    msg = MIMEMultipart("mixed")
+    msg["Subject"] = subject
+    msg["From"] = FROM_SOURCE
+    msg["To"] = to_email
+
+    body = MIMEMultipart("alternative")
+    body.attach(MIMEText(_wrap(body_html), "html", "utf-8"))
+    msg.attach(body)
+
+    attachment = MIMEApplication(pdf_bytes, _subtype="pdf")
+    attachment.add_header("Content-Disposition", "attachment", filename=pdf_filename)
+    msg.attach(attachment)
+
+    _client().send_raw_email(
+        Source=FROM_SOURCE,
+        Destinations=[to_email],
+        RawMessage={"Data": msg.as_string()},
+    )
+
+
 def shipped_email_html(
     customer_name: str,
     order_id: str,

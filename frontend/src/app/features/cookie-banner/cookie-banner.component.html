@@ -1,0 +1,21 @@
+<div *ngIf="visible" class="cookie-banner" role="dialog" aria-live="polite" aria-label="Cookie-Hinweis">
+  <div class="cookie-banner__inner">
+    <div class="cookie-banner__text">
+      <strong>Cookies &amp; Privatsphäre</strong>
+      <p>
+        Wir nutzen Cookies, die für den Betrieb des Shops nötig sind (Warenkorb,
+        Login). Mit Klick auf <em>„Akzeptieren“</em> stimmst du zusätzlich
+        nicht-essenziellen Cookies (z.&nbsp;B. künftiger Reichweitenmessung) zu.
+        Mehr in der <a routerLink="/datenschutz">Datenschutzerklärung</a>.
+      </p>
+    </div>
+    <div class="cookie-banner__actions">
+      <button type="button" (click)="acceptEssential()" class="cookie-banner__btn cookie-banner__btn--ghost">
+        Nur notwendige
+      </button>
+      <button type="button" (click)="acceptAll()" class="cookie-banner__btn cookie-banner__btn--primary">
+        Akzeptieren
+      </button>
+    </div>
+  </div>
+</div>
