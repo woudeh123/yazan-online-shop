@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, Output, EventEmitter } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductService } from '../../core/services/product.service';
@@ -69,17 +70,40 @@ export class AdminComponent implements OnInit, OnDestroy {
   pendingPreviews: string[] = [];   // local blob: URLs for preview
   readonly maxImages = MAX_IMAGES;
 
+  // Set when the page was opened via a deep-link like /admin?order=<id>
+  // (e.g. from the customer-note notification mail). The orders are loaded
+  // async, so we remember the requested id and auto-expand once they arrive.
+  private pendingFocusOrderId: string | null = null;
+
   constructor(
     private productService: ProductService,
     private orderService: OrderService,
+    private route: ActivatedRoute,
     public auth: AuthService
   ) {}
 
   ngOnInit(): void {
     if (this.auth.isAdmin) {
+      this.pendingFocusOrderId = this.route.snapshot.queryParamMap.get('order');
       this.loadProducts();
       this.loadOrders();
     }
+  }
+
+  private focusPendingOrder(): void {
+    if (!this.pendingFocusOrderId) return;
+    const id = this.pendingFocusOrderId;
+    this.pendingFocusOrderId = null;
+    if (!this.orders.find(o => o.orderId === id)) return;
+    this.toggleOrder(id);
+    // After the row is rendered, scroll it into view so the recipient lands on
+    // exactly the right context instead of having to scan the whole table.
+    setTimeout(() => {
+      const el = document.querySelector(`[data-order-id="${id}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 100);
   }
 
   loadOrders(): void {
@@ -91,6 +115,10 @@ export class AdminComponent implements OnInit, OnDestroy {
           (b.createdAt || '').localeCompare(a.createdAt || '')
         );
         this.ordersLoading = false;
+        // If we landed here via a deep-link (e.g. /admin?order=<id> from a
+        // customer-note notification mail), expand and scroll to that order
+        // now that the list is in memory.
+        this.focusPendingOrder();
       },
       error: () => {
         this.ordersError = 'Bestellungen konnten nicht geladen werden.';

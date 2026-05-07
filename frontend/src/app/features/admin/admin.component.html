@@ -125,7 +125,8 @@
           </thead>
           <tbody>
             <ng-container *ngFor="let order of orders">
-              <tr [class.admin__row--editing]="expandedOrderId === order.orderId">
+              <tr [class.admin__row--editing]="expandedOrderId === order.orderId"
+                  [attr.data-order-id]="order.orderId">
                 <td>
                   <strong>{{ formatDate(order.createdAt) }}</strong>
                   <small>{{ order.orderId | slice:0:8 }}…</small>
