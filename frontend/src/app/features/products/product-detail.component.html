@@ -92,9 +92,32 @@
     </div>
   </div>
 
-  <!-- Image lightbox -->
-  <div *ngIf="zoomed && product" class="detail__lightbox" (click)="toggleZoom()" role="dialog" aria-modal="true">
-    <img [src]="product.images[selectedImageIndex]" [alt]="product.name" />
-    <button class="detail__lightbox-close" (click)="toggleZoom()" aria-label="Schließen">×</button>
+  <!-- Image lightbox: clicking the dark backdrop closes; clicks on the image
+       or controls (stopPropagation) keep it open. Arrow keys + Esc also work. -->
+  <div *ngIf="zoomed && product" class="detail__lightbox" (click)="closeZoom()" role="dialog" aria-modal="true">
+    <img [src]="product.images[selectedImageIndex]" [alt]="product.name" (click)="$event.stopPropagation()" />
+
+    <button *ngIf="product.images.length > 1"
+            class="detail__lightbox-nav detail__lightbox-nav--prev"
+            (click)="prevImage(); $event.stopPropagation()"
+            aria-label="Vorheriges Bild">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 18l-6-6 6-6"/>
+      </svg>
+    </button>
+    <button *ngIf="product.images.length > 1"
+            class="detail__lightbox-nav detail__lightbox-nav--next"
+            (click)="nextImage(); $event.stopPropagation()"
+            aria-label="Nächstes Bild">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18l6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div *ngIf="product.images.length > 1" class="detail__lightbox-counter" (click)="$event.stopPropagation()">
+      {{ selectedImageIndex + 1 }} / {{ product.images.length }}
+    </div>
+
+    <button class="detail__lightbox-close" (click)="closeZoom(); $event.stopPropagation()" aria-label="Schließen">×</button>
   </div>
 </div>

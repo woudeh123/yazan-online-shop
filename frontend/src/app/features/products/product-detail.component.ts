@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
@@ -87,6 +87,25 @@ export class ProductDetailComponent implements OnInit {
   toggleZoom(): void {
     if (this.product && this.product.images.length > 0) {
       this.zoomed = !this.zoomed;
+    }
+  }
+
+  closeZoom(): void {
+    this.zoomed = false;
+  }
+
+  // Keyboard shortcuts only fire while the lightbox is open. The handler is
+  // attached at document scope (HostListener('document:keydown')) so it works
+  // even when no element inside the lightbox has focus.
+  @HostListener('document:keydown', ['$event'])
+  onKeyboardNav(ev: KeyboardEvent): void {
+    if (!this.zoomed) return;
+    if (ev.key === 'Escape') {
+      this.closeZoom();
+    } else if (ev.key === 'ArrowLeft') {
+      this.prevImage();
+    } else if (ev.key === 'ArrowRight') {
+      this.nextImage();
     }
   }
 
