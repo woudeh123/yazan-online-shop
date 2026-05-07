@@ -11,9 +11,16 @@ import boto3
 from shared.auth import get_user_email, get_user_id
 from shared.dynamodb import get_products_table
 from shared.response import error, parse_body, success
+from shared.validation import (
+    ValidationError,
+    require_email,
+    require_int,
+    require_str,
+)
 
 sfn = boto3.client("stepfunctions")
 ORDER_WORKFLOW_ARN = os.environ.get("ORDER_WORKFLOW_ARN", "")
+MAX_ITEMS_PER_ORDER = 50
 
 
 class DecimalEncoder(json.JSONEncoder):
@@ -37,30 +44,52 @@ def handler(event, context):
     payment_method = body.get("paymentMethod", "paypal")
     paypal_order_id = body.get("paypalOrderId")
 
-    if not items:
+    if not isinstance(items, list) or not items:
         return error("Order must contain at least one item")
+    if len(items) > MAX_ITEMS_PER_ORDER:
+        return error(f"Too many items (max {MAX_ITEMS_PER_ORDER} per order)", 400)
+    if payment_method not in {"paypal", "bank_transfer"}:
+        return error("paymentMethod must be paypal or bank_transfer", 400)
+    if paypal_order_id is not None and (
+        not isinstance(paypal_order_id, str) or len(paypal_order_id) > 64
+    ):
+        return error("paypalOrderId malformed", 400)
 
-    required_fields = ["name", "email", "street", "zip", "city"]
-    for field in required_fields:
-        if not customer.get(field, "").strip():
-            return error(f"Customer {field} is required")
+    if not isinstance(customer, dict):
+        return error("customer object is required", 400)
 
-    # Validate items against products table and calculate total
+    try:
+        customer_clean = {
+            "name": require_str(customer.get("name"), "customer.name", max_len=120),
+            "email": require_email(customer.get("email"), "customer.email"),
+            "street": require_str(customer.get("street"), "customer.street", max_len=200),
+            "zip": require_str(customer.get("zip"), "customer.zip", max_len=20),
+            "city": require_str(customer.get("city"), "customer.city", max_len=120),
+        }
+    except ValidationError as e:
+        return error(str(e), 400)
+    customer = customer_clean
+
     products_table = get_products_table()
     order_items = []
     subtotal = Decimal("0")
 
     for item in items:
+        if not isinstance(item, dict):
+            return error("Each item must be an object", 400)
         product_id = item.get("id")
-        if not product_id:
-            return error("Each item must have an id")
+        if not product_id or not isinstance(product_id, str) or len(product_id) > 64:
+            return error("Each item must have a valid id")
 
         result = products_table.get_item(Key={"id": product_id})
         product = result.get("Item")
         if not product:
             return error(f"Product {product_id} not found", 404)
 
-        quantity = int(item.get("quantity", 1))
+        try:
+            quantity = require_int(item.get("quantity", 1), "quantity", min_val=1, max_val=100)
+        except ValidationError as e:
+            return error(str(e), 400)
         available = int(product.get("stock", 0))
         if available < quantity:
             return error(

@@ -61,6 +61,10 @@ def handler(event, context):
 
     if not order_id or not paypal_order_id:
         return error("orderId and paypalOrderId are required")
+    if not isinstance(order_id, str) or not isinstance(paypal_order_id, str):
+        return error("orderId and paypalOrderId must be strings", 400)
+    if len(order_id) > 64 or len(paypal_order_id) > 64:
+        return error("orderId / paypalOrderId too long", 400)
 
     # Verify order belongs to user
     orders_table = get_orders_table()
@@ -97,10 +101,10 @@ def handler(event, context):
 
         if capture_status == "COMPLETED":
             payment_status = "completed"
-            order_status = "confirmed"
+            order_status = "paid"
         else:
             payment_status = "pending"
-            order_status = "awaiting_payment"
+            order_status = "pending"
 
         # Extract capture ID for reference
         capture_id = None

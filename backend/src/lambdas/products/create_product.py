@@ -2,11 +2,18 @@
 
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from shared.auth import is_admin
 from shared.dynamodb import get_products_table
 from shared.response import error, parse_body, success
+
+MAX_NAME_LEN = 200
+MAX_DESC_LEN = 5000
+MAX_CATEGORY_LEN = 60
+MAX_PRICE = Decimal("100000")
+MAX_STOCK = 10000
+MAX_IMAGES = 15
 
 
 def handler(event, context):
@@ -17,22 +24,34 @@ def handler(event, context):
     if not body:
         return error("Request body is required")
 
-    name = body.get("name", "").strip()
-    price = body.get("price")
-    description = body.get("description", "").strip()
-    category = body.get("category", "").strip()
-    stock = body.get("stock", 0)
+    name = str(body.get("name") or "").strip()[:MAX_NAME_LEN]
+    price_raw = body.get("price")
+    description = str(body.get("description") or "").strip()[:MAX_DESC_LEN]
+    category = str(body.get("category") or "").strip()[:MAX_CATEGORY_LEN]
+    stock_raw = body.get("stock", 0)
+
+    try:
+        price = Decimal(str(price_raw))
+    except (InvalidOperation, TypeError):
+        return error("price must be a valid number", 400)
+    if price <= 0 or price > MAX_PRICE:
+        return error(f"price must be between 0 and {MAX_PRICE}", 400)
+
+    try:
+        stock = int(stock_raw)
+    except (TypeError, ValueError):
+        return error("stock must be an integer", 400)
+    if stock < 0 or stock > MAX_STOCK:
+        return error(f"stock must be between 0 and {MAX_STOCK}", 400)
 
     # Accept images as a list (new) or single image string (legacy)
     raw_images = body.get("images", body.get("image", []))
     if isinstance(raw_images, str):
         raw_images = [raw_images] if raw_images.strip() else []
-    images = [img.strip() for img in raw_images if isinstance(img, str) and img.strip()]
+    images = [img.strip() for img in raw_images if isinstance(img, str) and img.strip()][:MAX_IMAGES]
 
     if not name:
         return error("Product name is required")
-    if not price or float(price) <= 0:
-        return error("Valid price is required")
     if not images:
         return error("At least one product image is required")
     if not description:

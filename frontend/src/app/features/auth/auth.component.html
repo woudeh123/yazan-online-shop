@@ -21,6 +21,11 @@
                  placeholder="••••••••" autocomplete="current-password">
         </div>
 
+        <label class="auth__remember">
+          <input type="checkbox" [(ngModel)]="rememberMe" name="remember">
+          <span>Angemeldet bleiben</span>
+        </label>
+
         <p *ngIf="successMessage" class="auth__success">{{ successMessage }}</p>
         <p *ngIf="errorMessage" class="auth__error">{{ errorMessage }}</p>
 

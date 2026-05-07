@@ -10,11 +10,10 @@ Parameters:
     Description: Route 53 hosted zone ID for the domain (e.g., Z0123456ABCDEF)
 
 Resources:
-  # Wildcard-only cert. We do not use the apex (oudehonline.com) for any service —
-  # the shop runs on shop.oudehonline.com, the API on api.oudehonline.com — so a
-  # cert for *.oudehonline.com alone is sufficient. Including the apex as a
-  # SubjectAlternativeName triggers a known CloudFormation/ACM issue where CFN
-  # tries to create the (shared) validation CNAME twice in one Route53 ChangeBatch.
+  # First-level wildcard. Covers shop.<domain>, api.<domain>, etc.
+  # We do NOT include the apex as a SAN — it triggers a CFN/ACM bug where two
+  # SANs share the same Route 53 validation CNAME and CFN tries to create the
+  # record twice in one ChangeBatch.
   CloudFrontCertificate:
     Type: AWS::CertificateManager::Certificate
     Properties:
@@ -24,9 +23,27 @@ Resources:
         - DomainName: !Sub '*.${DomainName}'
           HostedZoneId: !Ref HostedZoneId
 
+  # Second-level wildcard so dev.shop.<domain> (and any future *.shop.<domain>
+  # subdomain) is covered. *.<domain> only matches one label deep, so without
+  # this cert the dev CloudFront distribution cannot serve dev.shop.<domain>.
+  ShopSubdomainCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Sub '*.shop.${DomainName}'
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Sub '*.shop.${DomainName}'
+          HostedZoneId: !Ref HostedZoneId
+
 Outputs:
   CertificateArn:
-    Description: ACM certificate ARN for CloudFront
+    Description: ACM certificate ARN for shop.<domain> (prod CloudFront)
     Value: !Ref CloudFrontCertificate
     Export:
       Name: !Sub '${AWS::StackName}-CertificateArn'
+
+  ShopSubdomainCertificateArn:
+    Description: ACM certificate ARN for dev.shop.<domain> (dev CloudFront)
+    Value: !Ref ShopSubdomainCertificate
+    Export:
+      Name: !Sub '${AWS::StackName}-ShopSubdomainCertificateArn'

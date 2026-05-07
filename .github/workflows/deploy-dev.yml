@@ -10,6 +10,12 @@ env:
   STACK_NAME: yazan-shop-dev
   ENVIRONMENT: dev
 
+# OIDC: needed to assume the deploy role via federated credentials
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: read
+
 jobs:
   deploy-backend:
     name: Deploy Backend (Dev)
@@ -21,6 +27,7 @@ jobs:
       frontend-bucket: ${{ steps.outputs.outputs.frontend-bucket }}
       cloudfront-id: ${{ steps.outputs.outputs.cloudfront-id }}
       cloudfront-domain: ${{ steps.outputs.outputs.cloudfront-domain }}
+      custom-frontend-url: ${{ steps.outputs.outputs.custom-frontend-url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,9 +41,24 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_DEV }}
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Read dev CloudFront cert ARN from us-east-1 cert stack
+        id: cert
+        run: |
+          ARN=$(aws cloudformation describe-stacks \
+            --region us-east-1 \
+            --stack-name yazan-shop-cert \
+            --query 'Stacks[0].Outputs[?OutputKey==`ShopSubdomainCertificateArn`].OutputValue' \
+            --output text 2>/dev/null || echo "")
+          if [ "$ARN" = "None" ] || [ "$ARN" = "null" ]; then ARN=""; fi
+          echo "arn=${ARN}" >> $GITHUB_OUTPUT
+          if [ -n "$ARN" ]; then
+            echo "Found dev cert: $ARN"
+          else
+            echo "::warning::No dev cert (*.shop.<domain>) found — deploying without custom domain."
+          fi
 
       - name: Get existing CloudFront domain (if stack exists)
         id: existing
@@ -55,12 +77,26 @@ jobs:
 
       - name: SAM Deploy
         run: |
-          DOMAIN="${{ steps.existing.outputs.cloudfront-domain }}"
-          FRONTEND_DOMAIN="${DOMAIN:+https://${DOMAIN}}"
-          FRONTEND_DOMAIN="${FRONTEND_DOMAIN:-http://localhost:4200}"
-          # Fall back to the verified SES sender if no dedicated seller address is configured.
+          DOMAIN_NAME="${{ vars.DOMAIN_NAME }}"
+          HOSTED_ZONE_ID="${{ vars.HOSTED_ZONE_ID }}"
+          CERT_ARN="${{ steps.cert.outputs.arn }}"
+
+          # Frontend domain: prefer dev.shop.<domain>, else fall back to existing
+          # CloudFront URL.
+          if [ -n "$DOMAIN_NAME" ] && [ -n "$CERT_ARN" ]; then
+            FRONTEND_DOMAIN="https://dev.shop.${DOMAIN_NAME}"
+          else
+            EXISTING="${{ steps.existing.outputs.cloudfront-domain }}"
+            FRONTEND_DOMAIN="${EXISTING:+https://${EXISTING}}"
+            FRONTEND_DOMAIN="${FRONTEND_DOMAIN:-http://localhost:4200}"
+            DOMAIN_NAME=""
+            HOSTED_ZONE_ID=""
+            CERT_ARN=""
+          fi
+
           SELLER_EMAIL="${{ secrets.SELLER_EMAIL }}"
           SELLER_EMAIL="${SELLER_EMAIL:-${{ secrets.SES_EMAIL_FROM }}}"
+
           sam deploy \
             --template-file .aws-sam/build/template.yaml \
             --stack-name ${{ env.STACK_NAME }} \
@@ -78,7 +114,10 @@ jobs:
               "PayPalMode=sandbox" \
               "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
               "SellerEmail=${SELLER_EMAIL}" \
-              "FrontendDomain=${FRONTEND_DOMAIN}"
+              "FrontendDomain=${FRONTEND_DOMAIN}" \
+              "DomainName=${DOMAIN_NAME}" \
+              "HostedZoneId=${HOSTED_ZONE_ID}" \
+              "CloudFrontCertArn=${CERT_ARN}"
 
       - name: Get stack outputs
         id: outputs
@@ -90,36 +129,7 @@ jobs:
           echo "frontend-bucket=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="FrontendBucketName") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "cloudfront-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDistributionId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "cloudfront-domain=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDomainName") | .OutputValue')" >> $GITHUB_OUTPUT
-
-      - name: Update CORS if CloudFront domain changed
-        run: |
-          EXISTING="${{ steps.existing.outputs.cloudfront-domain }}"
-          NEW="${{ steps.outputs.outputs.cloudfront-domain }}"
-          if [ "$EXISTING" != "$NEW" ] && [ -n "$NEW" ]; then
-            echo "CloudFront domain changed, updating CORS..."
-            SELLER_EMAIL="${{ secrets.SELLER_EMAIL }}"
-            SELLER_EMAIL="${SELLER_EMAIL:-${{ secrets.SES_EMAIL_FROM }}}"
-            sam deploy \
-              --template-file .aws-sam/build/template.yaml \
-              --stack-name ${{ env.STACK_NAME }} \
-              --region ${{ env.AWS_REGION }} \
-              --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
-              --no-confirm-changeset \
-              --no-fail-on-empty-changeset \
-              --on-failure DELETE \
-              --s3-bucket yazan-shop \
-              --s3-prefix ${{ env.STACK_NAME }} \
-              --parameter-overrides \
-                "Environment=${{ env.ENVIRONMENT }}" \
-                "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}" \
-                "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}" \
-                "PayPalMode=sandbox" \
-                "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}" \
-                "SellerEmail=${SELLER_EMAIL}" \
-                "FrontendDomain=https://${NEW}"
-          else
-            echo "CloudFront domain unchanged, skipping CORS update."
-          fi
+          echo "custom-frontend-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CustomFrontendUrl") | .OutputValue')" >> $GITHUB_OUTPUT
 
   deploy-frontend:
     name: Deploy Frontend (Dev)
@@ -136,8 +146,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_DEV }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Install dependencies
@@ -190,3 +199,10 @@ jobs:
           aws cloudfront create-invalidation \
             --distribution-id ${{ needs.deploy-backend.outputs.cloudfront-id }} \
             --paths "/*"
+
+      - name: Show URLs
+        run: |
+          echo "::notice::CloudFront default: https://${{ needs.deploy-backend.outputs.cloudfront-domain }}"
+          if [ -n "${{ needs.deploy-backend.outputs.custom-frontend-url }}" ]; then
+            echo "::notice::Dev custom domain: ${{ needs.deploy-backend.outputs.custom-frontend-url }}"
+          fi

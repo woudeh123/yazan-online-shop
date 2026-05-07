@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Product } from '../../shared/models/product.model';
 import { PaypalService } from '../../core/services/paypal.service';
 import { OrderService } from '../../core/services/order.service';
+import { CartService } from '../../core/services/cart.service';
 import { environment } from '../../../environments/environment';
 
 declare var paypal: any;
@@ -48,7 +49,8 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     private ngZone: NgZone,
     private router: Router,
     private paypalService: PaypalService,
-    private orderService: OrderService
+    private orderService: OrderService,
+    private cartService: CartService
   ) {}
 
   goToProducts(): void {
@@ -74,8 +76,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   }
 
   loadCart(): void {
-    const cartStr = localStorage.getItem('cart');
-    const raw: any[] = cartStr ? JSON.parse(cartStr) : [];
+    const raw = this.cartService.getItems() as any[];
     // Normalize products that were stored before the images[] migration
     const products: Product[] = raw.map(p => ({
       ...p,
@@ -140,7 +141,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         this.confirmedEmail = orderEmail;
         this.confirmedPaymentMethod = 'bank';
         this.orderSuccess = true;
-        localStorage.removeItem('cart');
+        this.cartService.clear();
         this.orderPlaced.emit();
       },
       error: (err: any) => {
@@ -230,7 +231,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
               this.confirmedPaymentMethod = 'paypal';
               this.orderSuccess = true;
               this.orderError = '';
-              localStorage.removeItem('cart');
+              this.cartService.clear();
               this.orderPlaced.emit();
             });
           })

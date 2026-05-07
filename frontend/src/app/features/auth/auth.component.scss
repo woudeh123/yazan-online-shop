@@ -73,6 +73,24 @@
     }
   }
 
+  &__remember {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 0.8125rem;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    user-select: none;
+    margin-top: calc(-1 * var(--space-2));
+
+    input {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: var(--color-primary);
+    }
+  }
+
   &__error {
     font-size: 0.8125rem;
     color: var(--color-danger);

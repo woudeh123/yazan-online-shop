@@ -44,6 +44,11 @@ Parameters:
 
 Conditions:
   HasCustomDomain: !Not [!Equals [!Ref DomainName, '']]
+  IsProd: !Equals [!Ref Environment, 'prod']
+  IsDev: !Equals [!Ref Environment, 'dev']
+  HasProdCustomDomain: !And
+    - !Condition HasCustomDomain
+    - !Condition IsProd
 
 Globals:
   Function:
@@ -56,7 +61,9 @@ Globals:
         ENVIRONMENT: !Ref Environment
         PRODUCTS_TABLE: !Ref ProductsTable
         ORDERS_TABLE: !Ref OrdersTable
+        ORDER_FEEDBACK_TABLE: !Ref OrderFeedbackTable
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
+        FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
       - !Ref SharedLayer
 
@@ -99,9 +106,12 @@ Resources:
         - ALLOW_USER_SRP_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
       PreventUserExistenceErrors: ENABLED
+      # Short-lived sessions: refresh token capped at 1 day so closing the browser
+      # for a day forces re-login. Frontend can opt into sessionStorage for an
+      # even tighter "logout on browser close" experience.
       AccessTokenValidity: 1
       IdTokenValidity: 1
-      RefreshTokenValidity: 30
+      RefreshTokenValidity: 1
       TokenValidityUnits:
         AccessToken: hours
         IdToken: hours
@@ -156,6 +166,24 @@ Resources:
           Projection:
             ProjectionType: ALL
 
+  OrderFeedbackTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-order-feedback-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: orderId
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orderId
+          KeyType: HASH
+        - AttributeName: userId
+          KeyType: RANGE
+
   # ============================================================================
   # LAMBDA LAYER
   # ============================================================================
@@ -174,8 +202,16 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: !Ref Environment
+      # Account-wide throttling per stage. Burst is the bucket size, RateLimit
+      # the steady-state request/sec. Tight enough to slow brute-force / scraping
+      # without affecting legitimate browsing.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
       CorsConfiguration:
         AllowOrigins:
+          # Restrict to the configured frontend origin and local dev only.
+          # We deliberately do NOT include "*" or default CloudFront URLs.
           - !Ref FrontendDomain
           - 'http://localhost:4200'
           - 'http://127.0.0.1:4200'
@@ -183,6 +219,7 @@ Resources:
           - GET
           - POST
           - PUT
+          - PATCH
           - DELETE
           - OPTIONS
         AllowHeaders:
@@ -210,7 +247,14 @@ Resources:
       BucketName: !Sub 'yazan-shop-images-${Environment}-${AWS::AccountId}'
       CorsConfiguration:
         CorsRules:
-          - AllowedHeaders: ['*']
+          # Tight CORS: only the configured frontend + local dev. Allowed headers
+          # are explicit (Content-Type for the PUT itself; rest is browser default).
+          - AllowedHeaders:
+              - Content-Type
+              - Content-Length
+              - x-amz-content-sha256
+              - x-amz-date
+              - Authorization
             AllowedMethods: [GET, PUT]
             AllowedOrigins:
               - !Ref FrontendDomain
@@ -278,10 +322,13 @@ Resources:
       DistributionConfig:
         Enabled: true
         DefaultRootObject: index.html
+        # Stage-aware alias: prod uses shop.<domain>, dev uses dev.shop.<domain>.
+        # Dev needs the second-level wildcard cert (*.shop.<domain>) — the deploy
+        # workflow picks the right CloudFrontCertArn from the cert stack.
         Aliases:
           Fn::If:
             - HasCustomDomain
-            - - !Sub 'shop.${DomainName}'
+            - - !If [IsProd, !Sub 'shop.${DomainName}', !Sub 'dev.shop.${DomainName}']
             - !Ref 'AWS::NoValue'
         ViewerCertificate: !If
           - HasCustomDomain
@@ -753,6 +800,97 @@ Resources:
             Path: /admin/seed-products
             Method: POST
 
+  UpdateOrderStatusFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-update-order-status-${Environment}'
+      Handler: update_order_status.handler
+      CodeUri: src/lambdas/admin/
+      Environment:
+        Variables:
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/orders/{orderId}/status
+            Method: PATCH
+
+  CreateFeedbackFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-create-feedback-${Environment}'
+      Handler: create_feedback.handler
+      CodeUri: src/lambdas/orders/
+      Environment:
+        Variables:
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+          SELLER_EMAIL: !Ref SellerEmail
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrderFeedbackTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrdersTable
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ses:SendEmail
+                - ses:SendRawEmail
+              Resource: '*'
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /orders/{orderId}/feedback
+            Method: POST
+
+  ListOrderFeedbackFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-list-order-feedback-${Environment}'
+      Handler: list_feedback.handler
+      CodeUri: src/lambdas/admin/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrderFeedbackTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/orders/{orderId}/feedback
+            Method: GET
+
+  GetOrderFeedbackFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-get-order-feedback-${Environment}'
+      Handler: get_feedback.handler
+      CodeUri: src/lambdas/orders/
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrderFeedbackTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /orders/{orderId}/feedback
+            Method: GET
+
   # ============================================================================
   # CUSTOM DOMAIN (conditional on DomainName)
   # ============================================================================
@@ -762,25 +900,38 @@ Resources:
     Condition: HasCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
-      Name: !Sub 'shop.${DomainName}'
+      Name: !If [IsProd, !Sub 'shop.${DomainName}', !Sub 'dev.shop.${DomainName}']
       Type: A
       AliasTarget:
         DNSName: !GetAtt CloudFrontDistribution.DomainName
         HostedZoneId: Z2FDTNDATAQYW2  # CloudFront's static hosted zone ID (global)
         EvaluateTargetHealth: false
 
-  # SES domain identity. Easy DKIM is enabled by AWS by default — no extra props needed.
-  # The DkimDNSTokenName1/2/3 + Value1/2/3 outputs are auto-populated and we publish
-  # them as CNAMEs in Route 53 below so SES can verify and sign mail for the domain.
+  ShopAliasRecordIPv6:
+    Type: AWS::Route53::RecordSet
+    Condition: HasCustomDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !If [IsProd, !Sub 'shop.${DomainName}', !Sub 'dev.shop.${DomainName}']
+      Type: AAAA
+      AliasTarget:
+        DNSName: !GetAtt CloudFrontDistribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false
+
+  # SES identities are account-global — only the prod stack creates them so the
+  # dev stack can co-exist without conflicting on the same EmailIdentity. Dev
+  # reuses the prod-verified shop.<domain> identity (just sends from the same
+  # noreply@shop.<domain> address).
   SESDomainIdentity:
     Type: AWS::SES::EmailIdentity
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       EmailIdentity: !Ref DomainName
 
   SESDkim1Record:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !GetAtt SESDomainIdentity.DkimDNSTokenName1
@@ -791,7 +942,7 @@ Resources:
 
   SESDkim2Record:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !GetAtt SESDomainIdentity.DkimDNSTokenName2
@@ -802,7 +953,7 @@ Resources:
 
   SESDkim3Record:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !GetAtt SESDomainIdentity.DkimDNSTokenName3
@@ -811,11 +962,9 @@ Resources:
       ResourceRecords:
         - !GetAtt SESDomainIdentity.DkimDNSTokenValue3
 
-  # SES identity for shop.<domain> with custom MAIL FROM (mail.shop.<domain>).
-  # Custom MAIL FROM aligns the bounce domain with the From domain so SPF/DMARC pass.
   SESShopSubdomainIdentity:
     Type: AWS::SES::EmailIdentity
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       EmailIdentity: !Sub 'shop.${DomainName}'
       MailFromAttributes:
@@ -824,7 +973,7 @@ Resources:
 
   SESShopDkim1Record:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !GetAtt SESShopSubdomainIdentity.DkimDNSTokenName1
@@ -835,7 +984,7 @@ Resources:
 
   SESShopDkim2Record:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !GetAtt SESShopSubdomainIdentity.DkimDNSTokenName2
@@ -846,7 +995,7 @@ Resources:
 
   SESShopDkim3Record:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !GetAtt SESShopSubdomainIdentity.DkimDNSTokenName3
@@ -855,10 +1004,9 @@ Resources:
       ResourceRecords:
         - !GetAtt SESShopSubdomainIdentity.DkimDNSTokenValue3
 
-  # SPF for the From domain (shop.<domain>) — authorizes Amazon SES to send.
   SESShopSpfRecord:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !Sub 'shop.${DomainName}'
@@ -867,11 +1015,9 @@ Resources:
       ResourceRecords:
         - '"v=spf1 include:amazonses.com ~all"'
 
-  # MX + SPF for the custom MAIL FROM subdomain (mail.shop.<domain>).
-  # Region must match SES region (eu-central-1).
   SESShopMailFromMxRecord:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !Sub 'mail.shop.${DomainName}'
@@ -882,7 +1028,7 @@ Resources:
 
   SESShopMailFromSpfRecord:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !Sub 'mail.shop.${DomainName}'
@@ -891,11 +1037,9 @@ Resources:
       ResourceRecords:
         - '"v=spf1 include:amazonses.com ~all"'
 
-  # DMARC at the organizational domain — applies to shop.<domain> too.
-  # p=none keeps it observation-only; tighten to quarantine/reject after monitoring.
   DmarcRecord:
     Type: AWS::Route53::RecordSet
-    Condition: HasCustomDomain
+    Condition: HasProdCustomDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !Sub '_dmarc.${DomainName}'
@@ -950,7 +1094,10 @@ Outputs:
 
   CustomFrontendUrl:
     Description: Custom frontend URL (shop subdomain), empty if no custom domain
-    Value: !If [HasCustomDomain, !Sub 'https://shop.${DomainName}', '']
+    Value: !If
+      - HasCustomDomain
+      - !If [IsProd, !Sub 'https://shop.${DomainName}', !Sub 'https://dev.shop.${DomainName}']
+      - ''
 
   ApiBaseUrl:
     Description: API base URL (execute-api default; api.* custom domain temporarily disabled)

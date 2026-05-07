@@ -168,6 +168,70 @@
                       </li>
                     </ul>
                   </div>
+
+                  <!-- Status update form -->
+                  <div class="admin__status-form" *ngIf="statusDraft[order.orderId] as draft">
+                    <h4>Status aktualisieren</h4>
+                    <div class="admin__status-grid">
+                      <label>
+                        Status
+                        <select [(ngModel)]="draft.status" name="st-{{order.orderId}}" class="admin__input">
+                          <option *ngFor="let s of orderStatuses" [value]="s">{{ s }}</option>
+                        </select>
+                      </label>
+                      <label>
+                        Sendungsnummer
+                        <input type="text" maxlength="80" [(ngModel)]="draft.trackingNumber"
+                               name="tn-{{order.orderId}}" class="admin__input" placeholder="z. B. 00340434...">
+                      </label>
+                      <label>
+                        Versanddienstleister
+                        <select [(ngModel)]="draft.carrier" name="ca-{{order.orderId}}" class="admin__input">
+                          <option value="">– bitte wählen –</option>
+                          <option *ngFor="let c of carriers" [value]="c">{{ c }}</option>
+                        </select>
+                      </label>
+                      <label class="admin__field--full">
+                        Notiz (optional, wird in der Mail erwähnt)
+                        <textarea rows="2" maxlength="500" [(ngModel)]="draft.note"
+                                  name="nt-{{order.orderId}}" class="admin__textarea"></textarea>
+                      </label>
+                    </div>
+                    <p *ngIf="draft.error" class="admin__error">{{ draft.error }}</p>
+                    <p *ngIf="draft.success" class="admin__success">{{ draft.success }}</p>
+                    <button type="button" (click)="saveStatus(order.orderId)"
+                            class="admin__btn admin__btn--primary" [disabled]="draft.saving">
+                      {{ draft.saving ? 'Wird gespeichert…' : 'Status aktualisieren' }}
+                    </button>
+                  </div>
+
+                  <!-- Status history timeline -->
+                  <div *ngIf="(order.statusHistory || []).length > 0" class="admin__history">
+                    <h4>Verlauf</h4>
+                    <ul>
+                      <li *ngFor="let h of order.statusHistory">
+                        <strong>{{ h.status }}</strong> · {{ formatDate(h.timestamp) }}
+                        <span *ngIf="h.trackingNumber"> · {{ h.carrier }} {{ h.trackingNumber }}</span>
+                        <em *ngIf="h.note">— {{ h.note }}</em>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <!-- Customer feedback -->
+                  <div class="admin__feedback">
+                    <h4>Kunden-Feedback</h4>
+                    <p *ngIf="feedbackLoading[order.orderId]"><em>Wird geladen …</em></p>
+                    <p *ngIf="!feedbackLoading[order.orderId] && (feedbackByOrder[order.orderId] || []).length === 0">
+                      <em>Noch kein Feedback abgegeben.</em>
+                    </p>
+                    <ul *ngIf="(feedbackByOrder[order.orderId] || []).length > 0">
+                      <li *ngFor="let fb of feedbackByOrder[order.orderId]">
+                        <strong>{{ formatStars(fb.rating) }}</strong>
+                        ({{ fb.rating }}/5) — {{ formatDate(fb.createdAt) }}
+                        <div *ngIf="fb.comment">{{ fb.comment }}</div>
+                      </li>
+                    </ul>
+                  </div>
                 </td>
               </tr>
             </ng-container>

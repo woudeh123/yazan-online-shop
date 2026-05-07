@@ -8,6 +8,7 @@
         <a routerLink="/cart" routerLinkActive="nav__link--active" class="nav__link nav__link--cart">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
           <span>Warenkorb</span>
+          <span *ngIf="(cart.count$ | async) as count" class="nav__badge">{{ count }}</span>
         </a>
         <a *ngIf="auth.isLoggedIn" routerLink="/orders" routerLinkActive="nav__link--active" class="nav__link">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6"/><path d="M9 15h6"/><path d="M9 7h6"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>

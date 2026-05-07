@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProductService } from '../../core/services/product.service';
+import { CartService } from '../../core/services/cart.service';
 import { Product } from '../../shared/models/product.model';
 
 @Component({
@@ -13,11 +14,14 @@ export class ProductDetailComponent implements OnInit {
   loading = true;
   error: string | null = null;
   selectedImageIndex = 0;
+  quantity = 1;
+  zoomed = false;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private productService: ProductService
+    private productService: ProductService,
+    private cartService: CartService
   ) {}
 
   ngOnInit(): void {
@@ -62,21 +66,28 @@ export class ProductDetailComponent implements OnInit {
     return this.stock <= 0;
   }
 
+  changeQuantity(delta: number): void {
+    const next = this.quantity + delta;
+    if (next < 1) return;
+    if (next > this.stock) return;
+    this.quantity = next;
+  }
+
   addToCart(): void {
     if (!this.product || this.isSoldOut) return;
-    const cartStr = localStorage.getItem('cart');
-    const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
-    if (!cart.find(p => p.id === this.product!.id)) {
-      cart.push(this.product);
-      localStorage.setItem('cart', JSON.stringify(cart));
-    }
+    const qty = Math.min(Math.max(1, this.quantity), this.stock);
+    this.cartService.add(this.product, qty);
   }
 
   isInCart(): boolean {
     if (!this.product) return false;
-    const cartStr = localStorage.getItem('cart');
-    const cart: Product[] = cartStr ? JSON.parse(cartStr) : [];
-    return cart.some(p => p.id === this.product!.id);
+    return this.cartService.has(this.product.id);
+  }
+
+  toggleZoom(): void {
+    if (this.product && this.product.images.length > 0) {
+      this.zoomed = !this.zoomed;
+    }
   }
 
   goBack(): void {

@@ -2,6 +2,7 @@ import { Component, OnInit, Output, EventEmitter } from '@angular/core';
 import { Router } from '@angular/router';
 import { Product } from '../../shared/models/product.model';
 import { ProductService } from '../../core/services/product.service';
+import { CartService } from '../../core/services/cart.service';
 
 interface CartItem extends Product {
   quantity: number;
@@ -20,29 +21,39 @@ export class CartComponent implements OnInit {
 
   items: CartItem[] = [];
 
-  constructor(private router: Router, private productService: ProductService) {}
+  constructor(
+    private router: Router,
+    private productService: ProductService,
+    private cartService: CartService
+  ) {}
 
   ngOnInit(): void {
     this.loadCart();
   }
 
   loadCart(): void {
-    const cartStr = localStorage.getItem('cart');
-    const raw: any[] = cartStr ? JSON.parse(cartStr) : [];
-    const products: Product[] = raw.map(p => ({
+    const raw = this.cartService.getItems() as any[];
+    this.items = raw.map(p => ({
       ...p,
-      images: p.images ?? (p.image ? [p.image] : [])
+      images: p.images ?? (p.image ? [p.image] : []),
+      quantity: p.quantity ?? 1
     }));
-    this.items = products.map(p => ({ ...p, quantity: 1 }));
 
     // Drop items that no longer exist or have run out of stock so the user
     // doesn't try to check out a product that will fail at order creation.
+    // Also clamp quantities to the current stock so we never check out more
+    // than is actually available.
     this.productService.getProducts().subscribe({
       next: (catalog) => {
         const stockById = new Map(catalog.map(p => [p.id, p.stock ?? 0]));
-        const original = this.items.length;
-        this.items = this.items.filter(item => (stockById.get(item.id) ?? 0) > 0);
-        if (this.items.length !== original) {
+        const original = JSON.stringify(this.items);
+        this.items = this.items
+          .filter(item => (stockById.get(item.id) ?? 0) > 0)
+          .map(item => {
+            const max = stockById.get(item.id) ?? item.quantity;
+            return { ...item, stock: max, quantity: Math.min(item.quantity, max) };
+          });
+        if (JSON.stringify(this.items) !== original) {
           this.saveCart();
         }
       },
@@ -52,6 +63,17 @@ export class CartComponent implements OnInit {
 
   removeItem(id: string): void {
     this.items = this.items.filter(item => item.id !== id);
+    this.saveCart();
+  }
+
+  changeQuantity(item: CartItem, delta: number): void {
+    const next = item.quantity + delta;
+    const max = item.stock ?? next;
+    if (next < 1) {
+      this.removeItem(item.id);
+      return;
+    }
+    item.quantity = Math.min(next, max);
     this.saveCart();
   }
 
@@ -83,8 +105,7 @@ export class CartComponent implements OnInit {
   }
 
   private saveCart(): void {
-    const products = this.items.map(({ quantity, ...p }) => p);
-    localStorage.setItem('cart', JSON.stringify(products));
+    this.cartService.setItems(this.items);
     this.cartChanged.emit();
   }
 }

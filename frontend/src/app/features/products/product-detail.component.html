@@ -22,15 +22,15 @@
 
     <div class="detail__layout">
 
-      <!-- Gallery -->
+      <!-- Gallery (large image) -->
       <div class="gallery">
-        <div class="gallery__main">
+        <div class="gallery__main" (click)="toggleZoom()" [class.gallery__main--zoomable]="product.images.length > 0">
           <img [src]="product.images[selectedImageIndex]" [alt]="product.name" />
-          <button *ngIf="product.images.length > 1" (click)="prevImage()" class="gallery__nav gallery__nav--prev" aria-label="Vorheriges Bild">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          <button *ngIf="product.images.length > 1" (click)="prevImage(); $event.stopPropagation()" class="gallery__nav gallery__nav--prev" aria-label="Vorheriges Bild">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
           </button>
-          <button *ngIf="product.images.length > 1" (click)="nextImage()" class="gallery__nav gallery__nav--next" aria-label="Nächstes Bild">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          <button *ngIf="product.images.length > 1" (click)="nextImage(); $event.stopPropagation()" class="gallery__nav gallery__nav--next" aria-label="Nächstes Bild">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
           </button>
         </div>
         <div *ngIf="product.images.length > 1" class="gallery__thumbs">
@@ -39,35 +39,62 @@
             (click)="selectImage(i)"
             class="gallery__thumb"
             [class.gallery__thumb--active]="i === selectedImageIndex"
+            [attr.aria-label]="'Bild ' + (i + 1) + ' anzeigen'"
           >
             <img [src]="img" [alt]="product.name + ' Bild ' + (i + 1)" />
           </button>
         </div>
       </div>
 
-      <!-- Info -->
+      <!-- Info & actions: shown to the RIGHT on desktop, BELOW the image on mobile.
+           Order on mobile/desktop matches the spec:
+             1. Quantity selector
+             2. Price
+             3. inkl. MwSt.
+             4. Stock
+             5. Add-to-Cart button -->
       <div class="detail__info">
         <span *ngIf="product.category" class="detail__category">{{ product.category }}</span>
         <h1 class="detail__title">{{ product.name }}</h1>
-        <div class="detail__price">
-          <span class="detail__price-value">{{ formatPrice(product.price) }}</span>
-          <span class="detail__price-vat">inkl. MwSt.</span>
-        </div>
         <p class="detail__desc">{{ product.description }}</p>
-        <p *ngIf="!isSoldOut" class="detail__stock">Noch {{ stock }} auf Lager</p>
-        <p *ngIf="isSoldOut" class="detail__stock detail__stock--out">Ausverkauft</p>
-        <button
-          (click)="addToCart()"
-          class="btn btn--primary btn--lg"
-          [class.btn--added]="isInCart()"
-          [disabled]="isInCart() || isSoldOut"
-        >
-          <svg *ngIf="!isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-          <svg *ngIf="isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-          {{ isSoldOut ? 'Ausverkauft' : (isInCart() ? 'Im Warenkorb' : 'In den Warenkorb') }}
-        </button>
+
+        <div class="detail__actions">
+          <div class="detail__qty" role="group" aria-label="Menge">
+            <span class="detail__qty-label">Menge</span>
+            <div class="detail__qty-stepper">
+              <button type="button" (click)="changeQuantity(-1)" [disabled]="quantity <= 1 || isSoldOut" aria-label="Weniger">−</button>
+              <span>{{ quantity }}</span>
+              <button type="button" (click)="changeQuantity(1)" [disabled]="quantity >= stock || isSoldOut" aria-label="Mehr">+</button>
+            </div>
+          </div>
+
+          <div class="detail__price-row">
+            <span class="detail__price-value">{{ formatPrice(product.price * quantity) }}</span>
+            <span class="detail__price-vat">inkl. MwSt.</span>
+          </div>
+
+          <p *ngIf="!isSoldOut" class="detail__stock">Noch {{ stock }} auf Lager</p>
+          <p *ngIf="isSoldOut" class="detail__stock detail__stock--out">Ausverkauft</p>
+
+          <button
+            (click)="addToCart()"
+            class="btn btn--primary btn--lg"
+            [class.btn--added]="isInCart()"
+            [disabled]="isInCart() || isSoldOut"
+          >
+            <svg *ngIf="!isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            <svg *ngIf="isInCart()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+            {{ isSoldOut ? 'Ausverkauft' : (isInCart() ? 'Im Warenkorb' : 'In den Warenkorb') }}
+          </button>
+        </div>
       </div>
 
     </div>
+  </div>
+
+  <!-- Image lightbox -->
+  <div *ngIf="zoomed && product" class="detail__lightbox" (click)="toggleZoom()" role="dialog" aria-modal="true">
+    <img [src]="product.images[selectedImageIndex]" [alt]="product.name" />
+    <button class="detail__lightbox-close" (click)="toggleZoom()" aria-label="Schließen">×</button>
   </div>
 </div>
