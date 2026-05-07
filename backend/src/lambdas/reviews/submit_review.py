@@ -45,19 +45,26 @@ def handler(event, context):
     table = get_dynamodb().Table(SHOP_REVIEWS_TABLE)
     # Preserve the original createdAt on updates so the review's age stays
     # accurate; only updatedAt advances when the customer edits their text.
-    table.update_item(
-        Key={"userId": user_id},
-        UpdateExpression=(
-            "SET userName = :n, rating = :r, comment = :c, "
-            "updatedAt = :u, createdAt = if_not_exists(createdAt, :u)"
-        ),
-        ExpressionAttributeValues={
-            ":n": user_name,
-            ":r": rating,
-            ":c": comment,
-            ":u": now,
-        },
-    )
+    # `comment` is a DynamoDB reserved word, so it goes through an alias.
+    try:
+        table.update_item(
+            Key={"userId": user_id},
+            UpdateExpression=(
+                "SET userName = :n, rating = :r, #comment = :c, "
+                "updatedAt = :u, createdAt = if_not_exists(createdAt, :u)"
+            ),
+            ExpressionAttributeNames={"#comment": "comment"},
+            ExpressionAttributeValues={
+                ":n": user_name,
+                ":r": rating,
+                ":c": comment,
+                ":u": now,
+            },
+        )
+    except Exception as e:
+        print(f"submit_review failed for {user_id}: {e}")
+        return error("Failed to save review", 500)
+
     return success(
         {
             "userId": user_id,
