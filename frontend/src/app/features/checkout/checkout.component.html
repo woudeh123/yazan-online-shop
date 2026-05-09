@@ -223,6 +223,9 @@
         </div>
       </div>
 
+      <!-- Trust badges right under the total — last reassurance before pay -->
+      <app-trust-badges variant="full" style="display:block;margin-top:1rem"></app-trust-badges>
+
       <!-- PayPal: show real buttons if SDK loaded, fallback button otherwise -->
       <div *ngIf="paymentMethod === 'paypal'">
         <!-- Hint: fill form first -->

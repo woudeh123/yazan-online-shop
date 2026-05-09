@@ -91,6 +91,10 @@
 
     </div>
 
+    <!-- Recently viewed (excluding the current product). Pure localStorage,
+         no backend roundtrip — appears immediately on second product visit. -->
+    <app-recently-viewed [excludeId]="product.id"></app-recently-viewed>
+
     <!-- Related products: same category, max 4 — shown only when there are some
          to recommend so the page doesn't feel empty for unique items. -->
     <section *ngIf="related.length > 0" class="related">

@@ -1,0 +1,13 @@
+<section *ngIf="items.length > 0" class="recent">
+  <h2 class="recent__title">Zuletzt angesehen</h2>
+  <div class="recent__row">
+    <article *ngFor="let p of items" class="recent__card" (click)="view(p.id)" tabindex="0">
+      <img [src]="p.images?.[0]" [alt]="p.name" loading="lazy" />
+      <div class="recent__body">
+        <span *ngIf="p.category" class="recent__cat">{{ p.category }}</span>
+        <h3>{{ p.name }}</h3>
+        <strong>{{ formatPrice(p.price) }}</strong>
+      </div>
+    </article>
+  </div>
+</section>

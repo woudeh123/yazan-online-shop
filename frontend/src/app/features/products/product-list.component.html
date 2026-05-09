@@ -9,41 +9,41 @@
                [(ngModel)]="searchTerm"
                (ngModelChange)="applyFilters()"
                name="searchTerm"
-               placeholder="Laptop suchen …" />
+               [placeholder]="'products.search' | translate" />
       </div>
 
       <div class="filterbar__group">
         <label>
-          Kategorie
+          {{ 'products.category' | translate }}
           <select [(ngModel)]="selectedCategory" (ngModelChange)="applyFilters()" name="cat">
-            <option value="">Alle</option>
+            <option value="">{{ 'common.all' | translate }}</option>
             <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
           </select>
         </label>
 
         <label>
-          Preis ab
+          {{ 'products.priceFrom' | translate }}
           <input type="number" [(ngModel)]="minPrice" (ngModelChange)="applyFilters()"
                  name="min" [placeholder]="priceFloor" min="0" step="100">
         </label>
         <label>
-          Preis bis
+          {{ 'products.priceTo' | translate }}
           <input type="number" [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()"
                  name="max" [placeholder]="priceCeiling" min="0" step="100">
         </label>
 
         <label>
-          Sortieren
+          {{ 'products.sortBy' | translate }}
           <select [(ngModel)]="sortBy" (ngModelChange)="applyFilters()" name="sort">
-            <option value="newest">Neueste</option>
-            <option value="name">Name (A–Z)</option>
-            <option value="price-asc">Preis aufsteigend</option>
-            <option value="price-desc">Preis absteigend</option>
+            <option value="newest">{{ 'products.sort.newest' | translate }}</option>
+            <option value="name">{{ 'products.sort.name' | translate }}</option>
+            <option value="price-asc">{{ 'products.sort.priceAsc' | translate }}</option>
+            <option value="price-desc">{{ 'products.sort.priceDesc' | translate }}</option>
           </select>
         </label>
 
         <button type="button" class="filterbar__reset" (click)="resetFilters()">
-          Zurücksetzen
+          {{ 'products.reset' | translate }}
         </button>
       </div>
     </div>
@@ -51,18 +51,18 @@
     <!-- Loading -->
     <div *ngIf="loading" class="products__loading">
       <div class="spinner"></div>
-      <p>Produkte werden geladen …</p>
+      <p>{{ 'products.loadingProducts' | translate }}</p>
     </div>
 
     <!-- Error -->
     <div *ngIf="error && !loading" class="products__error">
-      <p>{{ error }}</p>
-      <button (click)="loadProducts()" class="btn btn--outline btn--sm">Erneut versuchen</button>
+      <p>{{ 'products.loadFailed' | translate }}</p>
+      <button (click)="loadProducts()" class="btn btn--outline btn--sm">{{ 'common.tryAgain' | translate }}</button>
     </div>
 
     <!-- Result count -->
     <p *ngIf="!loading && !error && products.length > 0" class="products__count">
-      {{ displayed.length }} von {{ products.length }} Laptops
+      {{ 'products.resultsCount' | translate: { shown: displayed.length, total: products.length } }}
     </p>
 
     <!-- Grid -->
@@ -87,9 +87,9 @@
           <div class="card__footer">
             <div class="card__price">
               <span class="card__price-value">{{ formatPrice(product.price) }}</span>
-              <span class="card__price-vat">inkl. MwSt.</span>
+              <span class="card__price-vat">{{ 'products.vatIncluded' | translate }}</span>
               <span class="card__stock" [class.card__stock--low]="stockOf(product) <= 3">
-                Noch {{ stockOf(product) }} auf Lager
+                {{ 'products.stockLeft' | translate: { count: stockOf(product) } }}
               </span>
             </div>
             <button
@@ -101,7 +101,7 @@
             >
               <svg *ngIf="!isInCart(product.id)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
               <svg *ngIf="isInCart(product.id)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-              {{ isInCart(product.id) ? 'Im Warenkorb' : 'Hinzufügen' }}
+              {{ isInCart(product.id) ? ('products.inCart' | translate) : ('products.addToCart' | translate) }}
             </button>
           </div>
         </div>
@@ -110,11 +110,11 @@
 
     <!-- Empty -->
     <div *ngIf="!loading && !error && products.length === 0" class="products__empty">
-      <p>Aktuell sind keine Laptops verfügbar.</p>
+      <p>{{ 'products.noProducts' | translate }}</p>
     </div>
     <div *ngIf="!loading && !error && products.length > 0 && displayed.length === 0" class="products__empty">
-      <p>Keine Treffer für die aktuellen Filter.</p>
-      <button (click)="resetFilters()" class="btn btn--outline btn--sm">Filter zurücksetzen</button>
+      <p>{{ 'products.noResults' | translate }}</p>
+      <button (click)="resetFilters()" class="btn btn--outline btn--sm">{{ 'products.reset' | translate }}</button>
     </div>
 
   </div>

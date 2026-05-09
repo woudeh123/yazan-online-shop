@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
 import { SeoService } from '../../core/services/seo.service';
+import { RecentlyViewedService } from '../../core/services/recently-viewed.service';
 import { Product } from '../../shared/models/product.model';
 
 @Component({
@@ -25,6 +26,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     private productService: ProductService,
     private cartService: CartService,
     private seo: SeoService,
+    private rv: RecentlyViewedService,
   ) {}
 
   ngOnInit(): void {
@@ -65,6 +67,8 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
           type: 'product',
         });
         this.seo.setProductSchema(product);
+        // Track for "Recently viewed" — done after successful load only.
+        this.rv.push(product);
       },
       error: () => {
         this.error = 'Produkt konnte nicht geladen werden.';

@@ -11,6 +11,7 @@ import {
 } from '../../core/services/order.service';
 import { AdminShopReview, ReviewService } from '../../core/services/review.service';
 import { AdminCoupon, CouponService } from '../../core/services/coupon.service';
+import { AdminToolsService, AuditEntry } from '../../core/services/admin-tools.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Product } from '../../shared/models/product.model';
 
@@ -74,6 +75,20 @@ export class AdminComponent implements OnInit, OnDestroy {
   creatingCoupon = false;
   couponCreateError = '';
 
+  // Refund state — keyed by orderId so two open rows don't share state
+  refunding: Record<string, boolean> = {};
+  refundError: Record<string, string> = {};
+
+  // Audit log
+  auditEntries: AuditEntry[] = [];
+  auditLoading = false;
+
+  // CSV export
+  csvFrom = '';
+  csvTo = '';
+  csvDownloading = false;
+  csvError = '';
+
   // Form fields
   formName = '';
   formPrice: number | null = null;
@@ -99,6 +114,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     private orderService: OrderService,
     private reviewService: ReviewService,
     private couponService: CouponService,
+    private adminTools: AdminToolsService,
     private route: ActivatedRoute,
     public auth: AuthService
   ) {}
@@ -178,6 +194,63 @@ export class AdminComponent implements OnInit, OnDestroy {
       error: () => {
         this.couponDeleting[code] = false;
         this.couponsError = 'Löschen fehlgeschlagen.';
+      },
+    });
+  }
+
+  // ── Refund ─────────────────────────────────────────────────────────────
+  refundOrder(orderId: string, totalEur: number): void {
+    if (this.refunding[orderId]) return;
+    if (!confirm(
+      `Bestellung #${orderId.slice(0, 8)} über € ${totalEur.toFixed(2)} erstatten?\n` +
+      `Bei PayPal-Zahlungen wird das Geld automatisch zurückgebucht.`,
+    )) return;
+    this.refunding[orderId] = true;
+    this.refundError[orderId] = '';
+    this.adminTools.refundOrder(orderId).subscribe({
+      next: () => {
+        this.refunding[orderId] = false;
+        // Reload orders so the row flips to "refunded" instantly
+        this.loadOrders();
+      },
+      error: (err) => {
+        this.refunding[orderId] = false;
+        this.refundError[orderId] = err?.error?.error || 'Refund fehlgeschlagen.';
+      },
+    });
+  }
+
+  // ── Audit log (lazy-loaded on first scroll into view) ──────────────────
+  loadAudit(): void {
+    if (this.auditLoading) return;
+    this.auditLoading = true;
+    this.adminTools.listAudit().subscribe({
+      next: (entries) => { this.auditEntries = entries; this.auditLoading = false; },
+      error: () => { this.auditLoading = false; },
+    });
+  }
+
+  // ── CSV export ─────────────────────────────────────────────────────────
+  downloadCsv(): void {
+    if (this.csvDownloading) return;
+    this.csvDownloading = true;
+    this.csvError = '';
+    this.adminTools.downloadOrdersCsv(this.csvFrom || undefined, this.csvTo || undefined).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const range = (this.csvFrom || 'all') + '_' + (this.csvTo || 'today');
+        a.download = `oudeh-orders-${range}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        this.csvDownloading = false;
+      },
+      error: () => {
+        this.csvDownloading = false;
+        this.csvError = 'Download fehlgeschlagen.';
       },
     });
   }

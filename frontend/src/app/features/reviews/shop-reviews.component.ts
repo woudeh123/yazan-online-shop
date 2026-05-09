@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import {
   AdminShopReview,
   ReviewService,
@@ -26,7 +27,11 @@ export class ShopReviewsComponent implements OnInit {
   submitError = '';
   submitSuccess = '';
 
-  constructor(public auth: AuthService, private reviewService: ReviewService) {}
+  constructor(
+    public auth: AuthService,
+    private reviewService: ReviewService,
+    private t: TranslateService,
+  ) {}
 
   ngOnInit(): void {
     this.loadAll();
@@ -88,9 +93,9 @@ export class ShopReviewsComponent implements OnInit {
     this.reviewService.submit(this.draftRating, this.draftComment.trim()).subscribe({
       next: (saved) => {
         this.submitting = false;
-        this.submitSuccess = this.myExisting
-          ? 'Deine Bewertung wurde aktualisiert. Vielen Dank!'
-          : 'Vielen Dank für deine Bewertung!';
+        this.submitSuccess = this.t.instant(
+          this.myExisting ? 'reviews.thanksUpdate' : 'reviews.thanksNew'
+        );
         this.myExisting = {
           userId: '',
           userName: saved.userName,

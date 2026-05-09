@@ -1,0 +1,17 @@
+<div class="newsletter">
+  <div class="newsletter__pitch">
+    <strong>{{ 'footer.newsletterTitle' | translate }}</strong>
+    <span>{{ 'footer.newsletterSubtitle' | translate }}</span>
+  </div>
+  <form (ngSubmit)="submit()" class="newsletter__form">
+    <input type="email" [(ngModel)]="email" name="email"
+           [placeholder]="'footer.newsletterPlaceholder' | translate"
+           autocomplete="email"
+           [disabled]="loading || !!successMessage" required />
+    <button type="submit" [disabled]="loading || !!successMessage">
+      {{ loading ? '…' : (successMessage ? '✓' : ('footer.newsletterSubmit' | translate)) }}
+    </button>
+  </form>
+  <p *ngIf="successMessage" class="newsletter__success">{{ successMessage }}</p>
+  <p *ngIf="errorMessage" class="newsletter__error">{{ errorMessage }}</p>
+</div>

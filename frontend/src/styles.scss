@@ -22,10 +22,16 @@
   --color-text: #111827;
   --color-text-secondary: #6b7280;
   --color-text-tertiary: #9ca3af;
+  --color-text-muted: #6b7280;
 
   // Borders
   --color-border: #e5e7eb;
   --color-border-hover: #d1d5db;
+
+  // Text color that goes ON TOP of --color-primary backgrounds. Light mode:
+  // primary is dark → text is white. Dark mode flips this to dark text on
+  // a near-white primary surface (see [data-theme=dark] block).
+  --color-on-primary: #ffffff;
 
   // Spacing scale (4px base)
   --space-1: 0.25rem;   // 4
@@ -61,6 +67,139 @@
   // Layout
   --max-width: 1200px;
   --nav-height: 60px;
+}
+
+// Dark theme — toggled via [data-theme=dark] on the <html> element.
+// Only redefines colors; spacing/typography/radius stay shared with :root.
+[data-theme='dark'] {
+  --color-primary: #f9fafb;
+  --color-accent: #60a5fa;
+  --color-accent-hover: #93c5fd;
+  --color-accent-light: rgba(96, 165, 250, 0.15);
+  --color-success: #34d399;
+  --color-success-light: rgba(52, 211, 153, 0.15);
+  --color-danger: #f87171;
+  --color-danger-light: rgba(248, 113, 113, 0.12);
+  --color-warning: #fbbf24;
+
+  --color-bg: #0b1220;
+  --color-surface: #111827;
+  --color-surface-elevated: #1f2937;
+
+  --color-text: #f3f4f6;
+  --color-text-secondary: #9ca3af;
+  --color-text-tertiary: #6b7280;
+  --color-text-muted: #9ca3af;
+
+  --color-border: #374151;
+  --color-border-hover: #4b5563;
+
+  // Primary buttons in dark mode have a near-white background; text must be
+  // dark to remain readable. Without this override every existing component's
+  // hardcoded `color: white` would be invisible.
+  --color-on-primary: #0b1220;
+
+  background: var(--color-bg);
+  color: var(--color-text);
+
+  body { background: var(--color-bg); color: var(--color-text); }
+  .gallery__main img { background: #1f2937; }
+
+  // Global rescue for buttons that hardcode `color: #fff` / `color: white`.
+  // We can't realistically refactor every component, so we override at the
+  // theme-root level — !important is justified here because the source of
+  // truth in dark mode IS this rule.
+  .btn--primary,
+  .admin__btn--primary,
+  .reviews__btn-primary,
+  .order-card__note-save,
+  .order-card__badge,
+  .cookie-banner__btn--primary,
+  .filterbar__reset:hover,
+  .newsletter__form button,
+  .coupon__row button,
+  button.btn--primary,
+  [class$='__btn--primary'] {
+    color: var(--color-on-primary) !important;
+    svg { color: inherit; }
+  }
+
+  // ── Cards / surfaces with hardcoded `background: #fff` ──
+  // Many components were written before the theme tokens existed and use a
+  // raw white background. Flip them all to the elevated-surface token in
+  // dark mode so text stays readable.
+  .admin__table-card,
+  .admin__form-card,
+  .admin__status-form,
+  .admin__coupon-form,
+  .dashboard__top,
+  .kpi,
+  .kpi__value,
+  .review-card,
+  .reviews__form,
+  .wishlist-card,
+  .order-card,
+  .product-card,
+  .sale-toast,
+  .checkout__summary,
+  .summary-card,
+  .filterbar__group select,
+  .filterbar__group input[type='number'],
+  .coupon__row input,
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='number'],
+  input[type='date'],
+  input[type='search'],
+  textarea,
+  select {
+    background: var(--color-surface-elevated) !important;
+    color: var(--color-text);
+    border-color: var(--color-border);
+  }
+
+  // Tables: header + cells need to follow the theme too. .admin__table styles
+  // didn't reference vars, so cells render on whatever bg their parent has.
+  .admin__table {
+    color: var(--color-text);
+    th { color: var(--color-text-secondary); border-color: var(--color-border); }
+    td { border-color: var(--color-border); }
+  }
+
+  // Tinted "has note" rows / customer-note panels were near-yellow on white;
+  // in dark mode they become an unreadable beige-on-dark. Re-tint to a dark
+  // amber that keeps the warning hue without blowing out contrast.
+  .admin__row--has-note > td {
+    background: #2d2515 !important;
+    color: var(--color-text) !important;
+  }
+  .admin__customer-note,
+  .order-card__note,
+  .reviews__form,
+  .admin__coupon-form,
+  .admin__refund-row {
+    background: var(--color-surface) !important;
+    color: var(--color-text);
+    p, small, em, strong { color: inherit !important; }
+  }
+
+  // Newsletter input + reviews textarea — hardcoded white, fix to follow theme
+  .newsletter__form input,
+  .reviews__textarea,
+  .order-card__textarea {
+    background: var(--color-surface-elevated) !important;
+    color: var(--color-text) !important;
+    border-color: var(--color-border);
+  }
+
+  // Cookie banner stays dark in light mode by design; in dark mode flip it
+  // to a slightly lighter card so it doesn't disappear into the page bg.
+  .cookie-banner {
+    background: var(--color-surface-elevated);
+    color: var(--color-text);
+    .cookie-banner__btn--primary { background: #f9fafb; color: #0b1220; }
+  }
 }
 
 // ── Reset ──

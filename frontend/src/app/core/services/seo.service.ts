@@ -31,25 +31,28 @@ export class SeoService {
     const url = p.url || (typeof window !== 'undefined' ? window.location.href : SITE_BASE);
     const image = p.imageUrl || `${SITE_BASE}/assets/og-default.jpg`;
 
-    const tags = [
-      { name: 'description', content: p.description },
-      { property: 'og:title', content: fullTitle },
-      { property: 'og:description', content: p.description },
-      { property: 'og:type', content: p.type || 'website' },
-      { property: 'og:url', content: url },
-      { property: 'og:image', content: image },
-      { property: 'og:site_name', content: SITE_NAME },
-      { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: fullTitle },
-      { name: 'twitter:description', content: p.description },
-      { name: 'twitter:image', content: image },
-    ];
-    for (const t of tags) {
-      const sel = (t as any).property
-        ? `property='${(t as any).property}'`
-        : `name='${(t as any).name}'`;
-      this.meta.updateTag(t, sel);
-    }
+    // Two helpers because Angular's MetaDefinition type rejects optional
+    // attributes — a tag uses EITHER `name` OR `property`, never both.
+    this.setNamed('description', p.description);
+    this.setNamed('twitter:card', 'summary_large_image');
+    this.setNamed('twitter:title', fullTitle);
+    this.setNamed('twitter:description', p.description);
+    this.setNamed('twitter:image', image);
+
+    this.setProperty('og:title', fullTitle);
+    this.setProperty('og:description', p.description);
+    this.setProperty('og:type', p.type || 'website');
+    this.setProperty('og:url', url);
+    this.setProperty('og:image', image);
+    this.setProperty('og:site_name', SITE_NAME);
+  }
+
+  private setNamed(name: string, content: string): void {
+    this.meta.updateTag({ name, content }, `name='${name}'`);
+  }
+
+  private setProperty(property: string, content: string): void {
+    this.meta.updateTag({ property, content }, `property='${property}'`);
   }
 
   /** Inject a Product JSON-LD block — picked up by Google's product search. */

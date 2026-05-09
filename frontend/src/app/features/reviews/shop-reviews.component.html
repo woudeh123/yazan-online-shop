@@ -2,26 +2,28 @@
   <div class="reviews__inner">
     <header class="reviews__header">
       <div>
-        <h2>Was unsere Kunden sagen</h2>
+        <h2>{{ 'reviews.title' | translate }}</h2>
         <p *ngIf="reviews.length > 0" class="reviews__summary">
           <strong>{{ formatStars(averageRating) }}</strong>
-          {{ averageRating }} / 5 — basierend auf {{ reviews.length }} Bewertungen
+          {{ 'reviews.summary' | translate: { rating: averageRating, count: reviews.length } }}
         </p>
         <p *ngIf="!loading && reviews.length === 0" class="reviews__summary">
-          Noch keine Bewertungen — sei der erste!
+          {{ 'reviews.noneYet' | translate }}
         </p>
       </div>
       <button *ngIf="auth.isLoggedIn" type="button" class="reviews__btn-primary" (click)="toggleForm()">
-        {{ formOpen ? 'Formular schließen' : (myExisting ? 'Meine Bewertung bearbeiten' : 'Bewertung abgeben') }}
+        {{ formOpen ? ('reviews.closeForm' | translate)
+                    : (myExisting ? ('reviews.editMine' | translate)
+                                  : ('reviews.openForm' | translate)) }}
       </button>
       <a *ngIf="!auth.isLoggedIn" routerLink="/auth" class="reviews__btn-primary">
-        Anmelden um zu bewerten
+        {{ 'reviews.loginToRate' | translate }}
       </a>
     </header>
 
     <!-- Submit / edit form -->
     <div *ngIf="formOpen && auth.isLoggedIn" class="reviews__form">
-      <h3>{{ myExisting ? 'Bewertung bearbeiten' : 'Neue Bewertung' }}</h3>
+      <h3>{{ myExisting ? ('reviews.editReview' | translate) : ('reviews.newReview' | translate) }}</h3>
 
       <div class="reviews__stars-input" role="radiogroup" aria-label="Bewertung">
         <button *ngFor="let n of [1,2,3,4,5]"
@@ -39,7 +41,7 @@
         [(ngModel)]="draftComment"
         maxlength="1000"
         rows="4"
-        placeholder="Optionaler Kommentar (max. 1000 Zeichen)"
+        [placeholder]="'reviews.commentPlaceholder' | translate"
         [disabled]="submitting"
         class="reviews__textarea"
       ></textarea>
@@ -48,13 +50,15 @@
       <p *ngIf="submitSuccess" class="reviews__success">{{ submitSuccess }}</p>
 
       <button type="button" class="reviews__btn-primary" (click)="submit()" [disabled]="submitting">
-        {{ submitting ? 'Wird gespeichert …' : (myExisting ? 'Aktualisieren' : 'Veröffentlichen') }}
+        {{ submitting ? ('reviews.saving' | translate)
+                      : (myExisting ? ('reviews.update' | translate)
+                                    : ('reviews.publish' | translate)) }}
       </button>
     </div>
 
     <!-- Public list -->
-    <div *ngIf="loading" class="reviews__loading">Wird geladen …</div>
-    <p *ngIf="error && !loading" class="reviews__error">{{ error }}</p>
+    <div *ngIf="loading" class="reviews__loading">{{ 'common.loading' | translate }}</div>
+    <p *ngIf="error && !loading" class="reviews__error">{{ 'reviews.loadFailed' | translate }}</p>
 
     <ul *ngIf="!loading && reviews.length > 0" class="reviews__list">
       <li *ngFor="let r of reviews" class="review-card">
