@@ -51,8 +51,13 @@
   "footer": {
     "tagline": "Dein Partner für Premium-Laptops.",
     "legal": "Rechtliches",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "terms": "AGB",
     "contact": "Kontakt",
     "service": "Service",
+    "shippingReturns": "Versand & Rückgabe",
+    "faq": "FAQ",
     "newsletter": "Newsletter",
     "newsletterTitle": "5 € Willkommens-Gutschein",
     "newsletterSubtitle": "Anmelden zum Newsletter und sofort sparen.",
@@ -60,7 +65,22 @@
     "newsletterSubmit": "Anmelden",
     "newsletterSent": "Schau in dein Postfach!",
     "newsletterError": "Anmeldung fehlgeschlagen.",
-    "newsletterEmptyEmail": "Bitte E-Mail eingeben."
+    "newsletterEmptyEmail": "Bitte E-Mail eingeben.",
+    "copyright": "© {{year}} OUDEH. Alle Rechte vorbehalten."
+  },
+  "orderStatus": {
+    "pending": "Ausstehend",
+    "paid": "Bezahlt",
+    "shipped": "Versendet",
+    "delivered": "Zugestellt",
+    "returned": "Zurückgesendet",
+    "cancelled": "Storniert",
+    "confirmed": "Bestätigt",
+    "created": "Erstellt",
+    "awaiting_payment": "Wartet auf Zahlung",
+    "needs_refund_out_of_stock": "Ausverkauft – Erstattung nötig",
+    "refunded": "Erstattet",
+    "payment_failed": "Zahlung fehlgeschlagen"
   },
   "trust": {
     "shipping": "Schnelle Lieferung",

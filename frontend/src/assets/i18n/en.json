@@ -51,8 +51,13 @@
   "footer": {
     "tagline": "Your partner for premium laptops.",
     "legal": "Legal",
+    "imprint": "Imprint",
+    "privacy": "Privacy Policy",
+    "terms": "Terms & Conditions",
     "contact": "Contact",
     "service": "Service",
+    "shippingReturns": "Shipping & Returns",
+    "faq": "FAQ",
     "newsletter": "Newsletter",
     "newsletterTitle": "€5 welcome voucher",
     "newsletterSubtitle": "Sign up for the newsletter and save instantly.",
@@ -60,7 +65,22 @@
     "newsletterSubmit": "Subscribe",
     "newsletterSent": "Check your inbox!",
     "newsletterError": "Sign-up failed.",
-    "newsletterEmptyEmail": "Please enter your email."
+    "newsletterEmptyEmail": "Please enter your email.",
+    "copyright": "© {{year}} OUDEH. All rights reserved."
+  },
+  "orderStatus": {
+    "pending": "Pending",
+    "paid": "Paid",
+    "shipped": "Shipped",
+    "delivered": "Delivered",
+    "returned": "Returned",
+    "cancelled": "Cancelled",
+    "confirmed": "Confirmed",
+    "created": "Created",
+    "awaiting_payment": "Awaiting payment",
+    "needs_refund_out_of_stock": "Out of stock – refund needed",
+    "refunded": "Refunded",
+    "payment_failed": "Payment failed"
   },
   "trust": {
     "shipping": "Fast shipping",

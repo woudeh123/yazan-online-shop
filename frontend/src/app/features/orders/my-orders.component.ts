@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { OrderService, Order, FeedbackEntry } from '../../core/services/order.service';
 
 interface FeedbackDraft {
@@ -35,7 +36,7 @@ export class MyOrdersComponent implements OnInit {
   // expanded orders don't share state. Initialised lazily on first expand.
   noteDrafts: Record<string, { value: string; saving: boolean; saved: boolean; error: string }> = {};
 
-  constructor(private orderService: OrderService) {}
+  constructor(private orderService: OrderService, private t: TranslateService) {}
 
   ngOnInit(): void {
     this.load();
@@ -191,23 +192,17 @@ export class MyOrdersComponent implements OnInit {
     });
   }
 
-  /** Translate a raw status string to a human-readable German label. Used both
-   *  for the order's current status and each entry in the status history. */
+  /** Translate a raw status string into the active language. Resolves via the
+   *  i18n dictionary (`orderStatus.<key>`); if a translation key is missing
+   *  ngx-translate returns the raw key, in which case we fall back to the
+   *  original status string so the user never sees something like
+   *  "orderStatus.weird_status". */
   statusLabelFor(status: string | undefined): string {
-    const map: Record<string, string> = {
-      pending: 'Ausstehend',
-      paid: 'Bezahlt',
-      shipped: 'Versendet',
-      delivered: 'Zugestellt',
-      returned: 'Zurückgesendet',
-      cancelled: 'Storniert',
-      confirmed: 'Bestätigt',
-      created: 'Erstellt',
-      awaiting_payment: 'Wartet auf Zahlung',
-      needs_refund_out_of_stock: 'Ausverkauft – Erstattung nötig',
-    };
     const key = (status || '').toLowerCase();
-    return map[key] || status || '–';
+    if (!key) return '–';
+    const translationKey = `orderStatus.${key}`;
+    const translated = this.t.instant(translationKey);
+    return translated === translationKey ? status! : translated;
   }
 
   statusLabel(order: Order): string {
