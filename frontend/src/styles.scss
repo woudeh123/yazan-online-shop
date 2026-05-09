@@ -115,16 +115,90 @@
   .order-card__note-save,
   .cookie-banner__btn--primary,
   .filterbar__reset:hover,
+  .newsletter__form button,
+  .coupon__row button,
   button.btn--primary,
   [class$='__btn--primary'] {
     color: var(--color-on-primary) !important;
-
     svg { color: inherit; }
   }
 
-  // The PayPal SDK iframe has its own theming; nothing to do there.
-  // Keep success/danger buttons readable too — they have their own bg colors
-  // that don't flip, so the white text was correct already.
+  // ── Cards / surfaces with hardcoded `background: #fff` ──
+  // Many components were written before the theme tokens existed and use a
+  // raw white background. Flip them all to the elevated-surface token in
+  // dark mode so text stays readable.
+  .admin__table-card,
+  .admin__form-card,
+  .admin__status-form,
+  .admin__coupon-form,
+  .dashboard__top,
+  .kpi,
+  .kpi__value,
+  .review-card,
+  .reviews__form,
+  .wishlist-card,
+  .order-card,
+  .product-card,
+  .sale-toast,
+  .checkout__summary,
+  .summary-card,
+  .filterbar__group select,
+  .filterbar__group input[type='number'],
+  .coupon__row input,
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='number'],
+  input[type='date'],
+  input[type='search'],
+  textarea,
+  select {
+    background: var(--color-surface-elevated) !important;
+    color: var(--color-text);
+    border-color: var(--color-border);
+  }
+
+  // Tables: header + cells need to follow the theme too. .admin__table styles
+  // didn't reference vars, so cells render on whatever bg their parent has.
+  .admin__table {
+    color: var(--color-text);
+    th { color: var(--color-text-secondary); border-color: var(--color-border); }
+    td { border-color: var(--color-border); }
+  }
+
+  // Tinted "has note" rows / customer-note panels were near-yellow on white;
+  // in dark mode they become an unreadable beige-on-dark. Re-tint to a dark
+  // amber that keeps the warning hue without blowing out contrast.
+  .admin__row--has-note > td {
+    background: #2d2515 !important;
+    color: var(--color-text) !important;
+  }
+  .admin__customer-note,
+  .order-card__note,
+  .reviews__form,
+  .admin__coupon-form,
+  .admin__refund-row {
+    background: var(--color-surface) !important;
+    color: var(--color-text);
+    p, small, em, strong { color: inherit !important; }
+  }
+
+  // Newsletter input + reviews textarea — hardcoded white, fix to follow theme
+  .newsletter__form input,
+  .reviews__textarea,
+  .order-card__textarea {
+    background: var(--color-surface-elevated) !important;
+    color: var(--color-text) !important;
+    border-color: var(--color-border);
+  }
+
+  // Cookie banner stays dark in light mode by design; in dark mode flip it
+  // to a slightly lighter card so it doesn't disappear into the page bg.
+  .cookie-banner {
+    background: var(--color-surface-elevated);
+    color: var(--color-text);
+    .cookie-banner__btn--primary { background: #f9fafb; color: #0b1220; }
+  }
 }
 
 // ── Reset ──

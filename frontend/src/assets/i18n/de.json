@@ -18,7 +18,9 @@
     "back": "Zurück",
     "search": "Suchen",
     "all": "Alle",
-    "free": "Kostenlos"
+    "free": "Kostenlos",
+    "submit": "Absenden",
+    "tryAgain": "Erneut versuchen"
   },
   "products": {
     "addToCart": "In den Warenkorb",
@@ -38,17 +40,27 @@
       "priceDesc": "Preis absteigend"
     },
     "reset": "Zurücksetzen",
+    "resultsCount": "{{shown}} von {{total}} Laptops",
     "noResults": "Keine Treffer für die aktuellen Filter.",
+    "noProducts": "Aktuell sind keine Laptops verfügbar.",
     "related": "Das könnte dich auch interessieren",
-    "recentlyViewed": "Zuletzt angesehen"
+    "recentlyViewed": "Zuletzt angesehen",
+    "loadingProducts": "Produkte werden geladen …",
+    "loadFailed": "Produkte konnten nicht geladen werden."
   },
   "footer": {
     "tagline": "Dein Partner für Premium-Laptops.",
     "legal": "Rechtliches",
     "contact": "Kontakt",
     "service": "Service",
+    "newsletter": "Newsletter",
     "newsletterTitle": "10 € Willkommens-Gutschein",
-    "newsletterSubtitle": "Anmelden zum Newsletter und sofort sparen."
+    "newsletterSubtitle": "Anmelden zum Newsletter und sofort sparen.",
+    "newsletterPlaceholder": "deine@e-mail.de",
+    "newsletterSubmit": "Anmelden",
+    "newsletterSent": "Schau in dein Postfach!",
+    "newsletterError": "Anmeldung fehlgeschlagen.",
+    "newsletterEmptyEmail": "Bitte E-Mail eingeben."
   },
   "trust": {
     "shipping": "Schnelle Lieferung",
@@ -59,5 +71,23 @@
     "sslSub": "Sichere Datenübertragung",
     "payment": "Sichere Zahlung",
     "paymentSub": "PayPal · SEPA-Überweisung"
+  },
+  "reviews": {
+    "title": "Was unsere Kunden sagen",
+    "summary": "{{rating}} / 5 — basierend auf {{count}} Bewertungen",
+    "noneYet": "Noch keine Bewertungen — sei der Erste!",
+    "loadFailed": "Bewertungen konnten nicht geladen werden.",
+    "openForm": "Bewertung abgeben",
+    "editMine": "Meine Bewertung bearbeiten",
+    "closeForm": "Formular schließen",
+    "loginToRate": "Anmelden um zu bewerten",
+    "newReview": "Neue Bewertung",
+    "editReview": "Bewertung bearbeiten",
+    "commentPlaceholder": "Optionaler Kommentar (max. 1000 Zeichen)",
+    "publish": "Veröffentlichen",
+    "update": "Aktualisieren",
+    "saving": "Wird gespeichert …",
+    "thanksNew": "Vielen Dank für deine Bewertung!",
+    "thanksUpdate": "Deine Bewertung wurde aktualisiert. Vielen Dank!"
   }
 }

@@ -18,7 +18,9 @@
     "back": "Back",
     "search": "Search",
     "all": "All",
-    "free": "Free"
+    "free": "Free",
+    "submit": "Submit",
+    "tryAgain": "Try again"
   },
   "products": {
     "addToCart": "Add to cart",
@@ -38,17 +40,27 @@
       "priceDesc": "Price high to low"
     },
     "reset": "Reset",
+    "resultsCount": "{{shown}} of {{total}} laptops",
     "noResults": "No matches for the current filters.",
+    "noProducts": "No laptops available right now.",
     "related": "You might also like",
-    "recentlyViewed": "Recently viewed"
+    "recentlyViewed": "Recently viewed",
+    "loadingProducts": "Loading products…",
+    "loadFailed": "Could not load products."
   },
   "footer": {
     "tagline": "Your partner for premium laptops.",
     "legal": "Legal",
     "contact": "Contact",
     "service": "Service",
+    "newsletter": "Newsletter",
     "newsletterTitle": "€10 welcome voucher",
-    "newsletterSubtitle": "Sign up for the newsletter and save instantly."
+    "newsletterSubtitle": "Sign up for the newsletter and save instantly.",
+    "newsletterPlaceholder": "your@email.com",
+    "newsletterSubmit": "Subscribe",
+    "newsletterSent": "Check your inbox!",
+    "newsletterError": "Sign-up failed.",
+    "newsletterEmptyEmail": "Please enter your email."
   },
   "trust": {
     "shipping": "Fast shipping",
@@ -59,5 +71,23 @@
     "sslSub": "Secure data transfer",
     "payment": "Secure payment",
     "paymentSub": "PayPal · SEPA bank transfer"
+  },
+  "reviews": {
+    "title": "What our customers say",
+    "summary": "{{rating}} / 5 — based on {{count}} reviews",
+    "noneYet": "No reviews yet — be the first!",
+    "loadFailed": "Could not load reviews.",
+    "openForm": "Write a review",
+    "editMine": "Edit my review",
+    "closeForm": "Close form",
+    "loginToRate": "Sign in to leave a review",
+    "newReview": "New review",
+    "editReview": "Edit review",
+    "commentPlaceholder": "Optional comment (max. 1000 chars)",
+    "publish": "Publish",
+    "update": "Update",
+    "saving": "Saving…",
+    "thanksNew": "Thanks for your review!",
+    "thanksUpdate": "Your review has been updated. Thanks!"
   }
 }
