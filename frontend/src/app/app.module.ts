@@ -33,8 +33,16 @@ import { AuthGuard } from './auth.guard';
 
 // Load translation JSONs from /assets/i18n/<lang>.json — bundled via the
 // `assets` glob in angular.json so they ship with the build.
+//
+// IMPORTANT: append a per-session timestamp so neither the browser nor
+// CloudFront serves a stale dictionary after a deploy. Without this, the
+// shop's "Cache-Control: max-age=31536000, immutable" on /assets/* would
+// pin the old translations for up to a year and any newly added keys
+// render as raw "footer.copyright"-style placeholders for visitors who
+// were on the site before the deploy.
+const I18N_CACHE_BUST = Date.now();
 export function HttpLoaderFactory(http: HttpClient) {
-  return new TranslateHttpLoader(http, './assets/i18n/', '.json');
+  return new TranslateHttpLoader(http, './assets/i18n/', `.json?v=${I18N_CACHE_BUST}`);
 }
 
 @NgModule({
