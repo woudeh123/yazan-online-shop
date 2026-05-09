@@ -54,7 +54,7 @@
     "contact": "Kontakt",
     "service": "Service",
     "newsletter": "Newsletter",
-    "newsletterTitle": "10 € Willkommens-Gutschein",
+    "newsletterTitle": "5 € Willkommens-Gutschein",
     "newsletterSubtitle": "Anmelden zum Newsletter und sofort sparen.",
     "newsletterPlaceholder": "deine@e-mail.de",
     "newsletterSubmit": "Anmelden",
@@ -65,7 +65,7 @@
   "trust": {
     "shipping": "Schnelle Lieferung",
     "shippingSub": "1–3 Werktage per DHL",
-    "returns": "30 Tage Rückgabe",
+    "returns": "3 Tage Rückgabe",
     "returnsSub": "Risikofrei testen",
     "ssl": "SSL-verschlüsselt",
     "sslSub": "Sichere Datenübertragung",

@@ -18,7 +18,7 @@ from shared.response import error, parse_body, success
 
 SUBSCRIBERS_TABLE = os.environ["NEWSLETTER_TABLE"]
 COUPONS_TABLE = os.environ["COUPONS_TABLE"]
-WELCOME_DISCOUNT_EUR = 10
+WELCOME_DISCOUNT_EUR = 5
 COUPON_VALIDITY_DAYS = 60
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
