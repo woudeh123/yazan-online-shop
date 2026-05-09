@@ -54,7 +54,7 @@
     "contact": "Contact",
     "service": "Service",
     "newsletter": "Newsletter",
-    "newsletterTitle": "€10 welcome voucher",
+    "newsletterTitle": "€5 welcome voucher",
     "newsletterSubtitle": "Sign up for the newsletter and save instantly.",
     "newsletterPlaceholder": "your@email.com",
     "newsletterSubmit": "Subscribe",
@@ -65,7 +65,7 @@
   "trust": {
     "shipping": "Fast shipping",
     "shippingSub": "1–3 business days via DHL",
-    "returns": "30-day returns",
+    "returns": "3-day returns",
     "returnsSub": "Risk-free trial",
     "ssl": "SSL-encrypted",
     "sslSub": "Secure data transfer",
