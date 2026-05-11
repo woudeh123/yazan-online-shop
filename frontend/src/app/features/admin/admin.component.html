@@ -33,8 +33,12 @@
           <input id="admin-name" name="productName" type="text" [(ngModel)]="formName" placeholder="z. B. MacBook Pro 16&quot;" class="admin__input">
         </div>
         <div class="admin__field">
-          <label for="admin-price">Preis (€) *</label>
+          <label for="admin-price">Verkaufspreis (€) *</label>
           <input id="admin-price" name="productPrice" type="number" [(ngModel)]="formPrice" placeholder="z. B. 1899" class="admin__input" min="0" step="0.01">
+        </div>
+        <div class="admin__field">
+          <label for="admin-cost">Einkaufspreis (€)</label>
+          <input id="admin-cost" name="productCost" type="number" [(ngModel)]="formCost" placeholder="z. B. 1450" class="admin__input" min="0" step="0.01">
         </div>
         <div class="admin__field">
           <label for="admin-category">Kategorie</label>

@@ -92,6 +92,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   // Form fields
   formName = '';
   formPrice: number | null = null;
+  formCost: number | null = null;
   formStock: number | null = null;
   formDescription = '';
   formCategory = '';
@@ -439,6 +440,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   resetForm(): void {
     this.formName = '';
     this.formPrice = null;
+    this.formCost = null;
     this.formStock = null;
     this.formDescription = '';
     this.formCategory = '';
@@ -500,6 +502,7 @@ export class AdminComponent implements OnInit, OnDestroy {
       this.productService.addProduct({
         name: this.formName.trim(),
         price: this.formPrice!,
+        cost: this.formCost ?? 0,
         images,
         description: this.formDescription.trim(),
         category: this.formCategory.trim(),
@@ -520,6 +523,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.editingProduct = product;
     this.formName = product.name;
     this.formPrice = product.price;
+    this.formCost = product.cost ?? null;
     this.formStock = product.stock ?? 0;
     this.formDescription = product.description;
     this.formCategory = product.category || '';
@@ -543,6 +547,7 @@ export class AdminComponent implements OnInit, OnDestroy {
         id: this.editingProduct.id,
         name: this.formName.trim(),
         price: this.formPrice!,
+        cost: this.formCost ?? 0,
         images,
         description: this.formDescription.trim(),
         category: this.formCategory.trim(),

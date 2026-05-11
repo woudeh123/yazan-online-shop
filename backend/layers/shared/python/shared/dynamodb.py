@@ -21,3 +21,13 @@ def get_products_table():
 def get_orders_table():
     table_name = os.environ["ORDERS_TABLE"]
     return get_dynamodb().Table(table_name)
+
+
+def get_ad_spend_table():
+    table_name = os.environ["AD_SPEND_TABLE"]
+    return get_dynamodb().Table(table_name)
+
+
+def get_goals_table():
+    table_name = os.environ["GOALS_TABLE"]
+    return get_dynamodb().Table(table_name)
