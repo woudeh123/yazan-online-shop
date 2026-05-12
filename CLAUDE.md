@@ -24,7 +24,7 @@
 
 Always reference /docs before making architectural decisions.
 Always adjust /docs after everything you add
-Always make it simple and human understandable
+Always make it simple and human understandable, Keep everything minimal, and No overengineering
 Always make like even junior can understand it
 
 ## Expectations

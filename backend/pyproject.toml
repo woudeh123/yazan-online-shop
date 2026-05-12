@@ -16,6 +16,7 @@ dependencies = [
 dev = [
     "pytest>=8.0.0",
     "pytest-cov>=5.0.0",
+    "pytest-mock>=3.12.0",
     "moto[dynamodb]>=5.0.0",
     "black>=24.0.0",
     "ruff>=0.4.0",
@@ -27,6 +28,23 @@ package-mode = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src/lambdas", "layers/shared/python"]
+# Markers — registered here so `--strict-markers` doesn't warn and so
+# devs get autocomplete in IDEs. Convention documented in
+# /docs/testing/UNIT_TESTING.md.
+markers = [
+    "unit: fast, offline unit tests (default for everything under tests/unit/).",
+    "slow: tests that exceed ~250 ms or shell out / reload modules.",
+    "auth: covers shared.auth (JWT claim parsing, admin checks).",
+    "payments: covers paypal_*, workflow/validate_payment, refund flows.",
+    "orders: covers orders.create_order, orders.list_orders, feedback/notes.",
+    "products: covers products.* CRUD + admin gates.",
+    "workflow: covers Step Functions worker Lambdas (workflow/*).",
+    "coupons: covers shared.coupons + coupons.validate_coupon / admin_coupons.",
+    "shared: covers cross-cutting helpers (response, validation, audit).",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
 
 [tool.ruff]
 target-version = "py312"

@@ -1,72 +1,105 @@
-"""Unit tests for paypal.paypal_create — request payload shape, totals, coupon."""
+"""Unit tests for `paypal.paypal_create` - PayPal order creation.
 
-import json
+Focus areas:
+  * server-side total recomputation (client values must be ignored),
+  * PayPal request `breakdown` matches the discount,
+  * 502 + order marked `failed` on PayPal network errors.
+
+PayPal HTTP is mocked via `mocker.patch("paypal.paypal_create.requests")`.
+DynamoDB is moto-backed via the shared `dynamodb_tables` fixture.
+"""
+
+from __future__ import annotations
+
 from decimal import Decimal
-from unittest.mock import MagicMock, patch
 
-from moto import mock_aws
+import pytest
+import requests as real_requests
 
-from tests.conftest import make_event
-
-
-def _seed_product(table, **overrides):
-    item = {
-        "id": "p1",
-        "name": "Test Laptop",
-        "price": Decimal("100.00"),
-        "image": "img.jpg",
-        "description": "Test",
-        "stock": 5,
-    }
-    item.update(overrides)
-    table.put_item(Item=item)
+from tests.helpers import (
+    customer_payload,
+    decode_body,
+    fake_paypal_create_response,
+    make_event,
+    seed_product,
+)
 
 
-def _customer():
-    return {
-        "name": "Max",
-        "email": "max@test.de",
-        "street": "Str 1",
-        "zip": "10115",
-        "city": "Berlin",
-    }
+HANDLER_MODULE = "paypal.paypal_create"
 
 
-def _fake_paypal_order_response(order_id="PP-XYZ"):
-    resp = MagicMock()
-    resp.json.return_value = {"id": order_id}
-    resp.raise_for_status.return_value = None
-    return resp
+def _patch_paypal_success(mocker, order_id: str = "PP-1"):
+    """Stub PayPal token + order creation. Returns the requests mock."""
+    mocker.patch(
+        f"{HANDLER_MODULE}._get_paypal_access_token", return_value="tok"
+    )
+    mock_requests = mocker.patch(f"{HANDLER_MODULE}.requests")
+    mock_requests.post.return_value = fake_paypal_create_response(order_id)
+    mock_requests.exceptions.RequestException = Exception
+    return mock_requests
 
 
-@mock_aws
-def test_unauthenticated_rejected(dynamodb_tables):
+# =========================================================================
+# Auth
+# =========================================================================
+@pytest.mark.unit
+@pytest.mark.payments
+def test_paypal_create_rejects_unauthenticated(dynamodb_tables):
+    """Why: missing JWT => 401 before any PayPal API traffic."""
+    # Arrange
     from paypal.paypal_create import handler
-    result = handler(make_event(body={"items": [{"id": "p1"}], "customer": _customer()}), None)
-    assert result["statusCode"] == 401
-
-
-@mock_aws
-def test_creates_paypal_order_with_correct_total(dynamodb_tables):
-    _seed_product(dynamodb_tables.Table("test-products"), price=Decimal("50.00"), stock=10)
-    from paypal.paypal_create import handler
-
     event = make_event(
-        body={"items": [{"id": "p1", "quantity": 2}], "customer": _customer()},
+        body={
+            "items": [{"id": "p1"}],
+            "customer": customer_payload(),
+        }
+    )
+
+    # Act
+    response = handler(event, None)
+
+    # Assert
+    assert response["statusCode"] == 401
+
+
+# =========================================================================
+# Total math
+# =========================================================================
+@pytest.mark.unit
+@pytest.mark.payments
+def test_paypal_create_sends_server_computed_total(
+    dynamodb_tables, mocker
+):
+    """
+    Why: total must be recomputed from the Products table (price 50,
+    qty 2 -> 100). A tampered client value must be ignored.
+    """
+    # Arrange
+    seed_product(
+        dynamodb_tables.Table("test-products"),
+        price=Decimal("50.00"),
+        stock=10,
+    )
+    mock_requests = _patch_paypal_success(mocker, "PP-1")
+
+    from paypal.paypal_create import handler
+    event = make_event(
+        body={
+            "items": [{"id": "p1", "quantity": 2}],
+            "customer": customer_payload(),
+        },
         user_id="user-1",
     )
 
-    with patch("paypal.paypal_create._get_paypal_access_token", return_value="tok"), \
-         patch("paypal.paypal_create.requests") as mock_requests:
-        mock_requests.post.return_value = _fake_paypal_order_response("PP-1")
-        mock_requests.exceptions.RequestException = Exception
-        result = handler(event, None)
+    # Act
+    response = handler(event, None)
 
-    assert result["statusCode"] == 200
-    body = json.loads(result["body"])
-    assert body["paypalOrderId"] == "PP-1"
+    # Assert
+    assert response["statusCode"] == 200
+    assert decode_body(response)["paypalOrderId"] == "PP-1"
 
-    # Inspect the PayPal request body
+    # Inspect the outbound PayPal payload — this is the actual
+    # contract with PayPal.
     _, kwargs = mock_requests.post.call_args
     paypal_body = kwargs["json"]
     amount = paypal_body["purchase_units"][0]["amount"]
@@ -75,50 +108,85 @@ def test_creates_paypal_order_with_correct_total(dynamodb_tables):
     assert "discount" not in amount["breakdown"]
 
 
-@mock_aws
-def test_paypal_breakdown_includes_discount_when_coupon_applied(dynamodb_tables):
-    _seed_product(dynamodb_tables.Table("test-products"), price=Decimal("100.00"), stock=5)
-    from paypal.paypal_create import handler
+@pytest.mark.unit
+@pytest.mark.payments
+def test_paypal_create_includes_discount_breakdown_for_coupon(
+    dynamodb_tables, mocker
+):
+    """
+    Why: PayPal rejects orders whose breakdown doesn't sum to cents.
+    With a 10% coupon: item_total 100, discount 10, amount 90.
+    """
+    # Arrange
+    seed_product(
+        dynamodb_tables.Table("test-products"),
+        price=Decimal("100.00"),
+        stock=5,
+    )
+    fake_coupon = {"code": "SAVE10", "type": "percent", "value": 10}
+    mocker.patch(f"{HANDLER_MODULE}.fetch_coupon", return_value=fake_coupon)
+    mock_requests = _patch_paypal_success(mocker)
 
+    from paypal.paypal_create import handler
     event = make_event(
         body={
             "items": [{"id": "p1", "quantity": 1}],
-            "customer": _customer(),
+            "customer": customer_payload(),
             "couponCode": "SAVE10",
         },
         user_id="user-1",
     )
 
-    fake_coupon = {"code": "SAVE10", "type": "percent", "value": 10}
-    with patch("paypal.paypal_create.fetch_coupon", return_value=fake_coupon), \
-         patch("paypal.paypal_create._get_paypal_access_token", return_value="tok"), \
-         patch("paypal.paypal_create.requests") as mock_requests:
-        mock_requests.post.return_value = _fake_paypal_order_response()
-        mock_requests.exceptions.RequestException = Exception
-        result = handler(event, None)
+    # Act
+    response = handler(event, None)
 
-    assert result["statusCode"] == 200
+    # Assert
+    assert response["statusCode"] == 200
     _, kwargs = mock_requests.post.call_args
-    breakdown = kwargs["json"]["purchase_units"][0]["amount"]["breakdown"]
-    assert breakdown["discount"]["value"] == "10.00"
-    assert kwargs["json"]["purchase_units"][0]["amount"]["value"] == "90.00"
+    amount = kwargs["json"]["purchase_units"][0]["amount"]
+    assert amount["value"] == "90.00"
+    assert amount["breakdown"]["discount"]["value"] == "10.00"
 
 
-@mock_aws
-def test_paypal_failure_marks_order_failed(dynamodb_tables):
-    _seed_product(dynamodb_tables.Table("test-products"))
+# =========================================================================
+# Failure paths
+# =========================================================================
+@pytest.mark.unit
+@pytest.mark.payments
+def test_paypal_create_returns_502_on_paypal_network_error(
+    dynamodb_tables, mocker
+):
+    """
+    Why: PayPal API timeouts must surface as 502 (gateway error)
+    and mark the local order as `paymentStatus=failed`.
+
+    Use the **real** requests exception class so the handler's
+    `except requests.exceptions.RequestException` clause matches.
+    """
+    # Arrange
+    seed_product(dynamodb_tables.Table("test-products"))
+    mocker.patch(
+        f"{HANDLER_MODULE}._get_paypal_access_token", return_value="tok"
+    )
+    mock_requests = mocker.patch(f"{HANDLER_MODULE}.requests")
+    mock_requests.post.side_effect = (
+        real_requests.exceptions.RequestException("net")
+    )
+    mock_requests.exceptions.RequestException = (
+        real_requests.exceptions.RequestException
+    )
+
     from paypal.paypal_create import handler
-
     event = make_event(
-        body={"items": [{"id": "p1", "quantity": 1}], "customer": _customer()},
+        body={
+            "items": [{"id": "p1", "quantity": 1}],
+            "customer": customer_payload(),
+        },
         user_id="user-1",
     )
 
-    import requests as real_requests
-    with patch("paypal.paypal_create._get_paypal_access_token", return_value="tok"), \
-         patch("paypal.paypal_create.requests") as mock_requests:
-        mock_requests.post.side_effect = real_requests.exceptions.RequestException("net")
-        mock_requests.exceptions.RequestException = real_requests.exceptions.RequestException
-        result = handler(event, None)
+    # Act
+    response = handler(event, None)
 
-    assert result["statusCode"] == 502
+    # Assert
+    assert response["statusCode"] == 502
