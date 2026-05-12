@@ -29,19 +29,38 @@ All 10 tables are covered:
 
 The backup stack is deployed independently of the daily prod deploys. Re-deploy is only needed when the schedule, retention, or selected tables change — not on every app release.
 
+Two CloudFormation stacks are involved (deployed in order by the workflow):
+
+| Stack | Template | Purpose |
+|---|---|---|
+| `yazan-shop-backup-iam-prod` | `backend/template-backup-iam.yaml` | Side-car inline policy that grants `backup:*` to the existing deploy role. **Must exist before** the backup stack can create the vault. |
+| `yazan-shop-backup-prod` | `backend/template-backup.yaml` | BackupVault + BackupPlan + BackupRole + BackupSelection. |
+
 ### Option A — GitHub Actions (preferred)
 
-The [`Deploy Backup Stack (Prod)`](../../.github/workflows/deploy-backup.yml) workflow handles it:
+The [`Deploy Backup Stack (Prod)`](../../.github/workflows/deploy-backup.yml) workflow handles both stacks:
 
-- **Auto-trigger**: any push to `main` that touches `backend/template-backup.yaml` or the workflow file itself.
+- **Auto-trigger**: any push to `main` touching `template-backup.yaml`, `template-backup-iam.yaml`, or the workflow file.
 - **Manual re-run**: GitHub → Actions → `Deploy Backup Stack (Prod)` → `Run workflow`.
 
-It uses the existing OIDC role (`vars.AWS_DEPLOY_ROLE_ARN_PROD`), so no extra secrets needed.
+It uses the existing OIDC role (`vars.AWS_DEPLOY_ROLE_ARN_PROD`). The job:
+1. Deploys `yazan-shop-backup-iam-prod` (adds the `backup:*` inline policy to the deploy role)
+2. Waits 15s for IAM propagation
+3. Deploys `yazan-shop-backup-prod` (vault + plan + selection)
 
-### Option B — Local CLI (fallback / first-time setup before OIDC was wired)
+### Option B — Local CLI (fallback)
 
 ```bash
 cd backend
+# Step 1: extend deploy-role permissions
+aws cloudformation deploy \
+  --region eu-central-1 \
+  --stack-name yazan-shop-backup-iam-prod \
+  --template-file template-backup-iam.yaml \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --no-fail-on-empty-changeset
+
+# Step 2: deploy the backup stack
 aws cloudformation deploy \
   --region eu-central-1 \
   --stack-name yazan-shop-backup-prod \

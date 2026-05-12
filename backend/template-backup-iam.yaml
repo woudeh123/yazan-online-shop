@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: |
+  Adds AWS Backup permissions to the existing `yazan-shop-deploy-prod` GitHub
+  OIDC deploy role so it can create the BackupVault / BackupPlan / BackupRole
+  resources in yazan-shop-backup-prod.
+
+  This is a SEPARATE stack from the deploy role's owning stack because:
+    - The deploy role pre-dates current IaC and was created out-of-band.
+    - We do NOT want to touch its trust policy or core permissions; one bad
+      update would break every prod deploy. Adding capabilities as a side-car
+      inline policy keeps the blast radius tiny.
+    - `AWS::IAM::RolePolicy` references the role BY NAME — it manages only
+      the inline policy, not the role itself, so this stack can be created /
+      destroyed without affecting the underlying role.
+
+  Must be deployed BEFORE yazan-shop-backup-prod (the backup stack uses the
+  deploy role's session; that session needs `backup:*` available). The
+  Deploy Backup Stack (Prod) workflow chains both deploys in order.
+
+Parameters:
+  DeployRoleName:
+    Type: String
+    Default: yazan-shop-deploy-prod
+    Description: Name of the GitHub OIDC deploy role to extend.
+
+Resources:
+  BackupDeployPermissions:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref DeployRoleName
+      PolicyName: BackupDeployPermissions
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: BackupFullAccess
+            Effect: Allow
+            Action:
+              - backup:*
+              - backup-storage:*
+            Resource: '*'
+          # AWS Backup auto-creates a service-linked role on first use in an
+          # account. The deploy role needs permission to trigger that, but
+          # only for the Backup service principals.
+          - Sid: BackupServiceLinkedRole
+            Effect: Allow
+            Action:
+              - iam:CreateServiceLinkedRole
+            Resource: '*'
+            Condition:
+              StringEquals:
+                iam:AWSServiceName:
+                  - backup.amazonaws.com
+                  - reports.backup.amazonaws.com
+
+Outputs:
+  PolicyName:
+    Description: Inline policy name attached to the deploy role.
+    Value: BackupDeployPermissions
+
+  AttachedRole:
+    Description: Role the policy is attached to.
+    Value: !Ref DeployRoleName
