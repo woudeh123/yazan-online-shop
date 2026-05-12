@@ -1020,6 +1020,37 @@ OPERATIONS: dict[tuple[str, str], dict] = {
             "403": {"$ref": "#/components/responses/Forbidden"},
         },
     },
+    ("GET", "/admin/inventory-dashboard"): {
+        "summary": "Inventory analytics dashboard (admin)",
+        "description": (
+            "Per-product inventory table plus restock + sale recommendations. "
+            "Aggregates Orders × Products in a single Lambda. Pass "
+            "`?format=csv` for a downloadable CSV of the per-product table."
+        ),
+        "parameters": [
+            {
+                "name": "format",
+                "in": "query",
+                "required": False,
+                "schema": {"type": "string", "enum": ["json", "csv"]},
+                "description": "Set to `csv` to download the per-product table as CSV.",
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": (
+                    "Inventory metrics (JSON) or CSV (when `format=csv`)."
+                ),
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                    "text/csv": {"schema": {"type": "string"}},
+                },
+            },
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
     ("GET", "/admin/ad-spend"): {
         "summary": "List ad-spend rows (admin)",
         "responses": {

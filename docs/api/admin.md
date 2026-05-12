@@ -70,6 +70,15 @@ Every admin endpoint enforces `is_admin(event)` and writes an audit row via `sha
 - **Flow**: scans `Orders + Products + AdSpend + Goals`, computes the metrics listed in the handler docstring (revenue by bucket, net profit, ROAS, return rate, dead stock, low stock, top products, goal progress, sparkline).
 - **Notable**: scan-based. Replace with a precomputed nightly summary table once Orders > ~100k.
 
+### `GET /admin/inventory-dashboard`
+
+- **Lambda**: `lambdas/admin/inventory_dashboard.py`
+- **Timeout**: 30 s.
+- **Flow**: scans `Orders + Products`, joins them into a full per-product analytics table (stock, sold30d/90d/all, revenue30d, profit30d, velocity, days-of-stock-left, daysIdle, status). Also returns `restockRecommendations` (sized via velocity × 30-day target) and `saleCandidates` (15/30/50 % discount tiers based on idle days).
+- **Query**: `?format=csv` streams the per-product table as CSV (UI uses the authed `HttpClient` so the JWT is sent — a plain anchor `download` would 401).
+- **Frontend**: rendered by [`features/admin-inventory/admin-inventory.component.ts`](../../frontend/src/app/features/admin-inventory/admin-inventory.component.ts) at route `/admin/inventory`.
+- **Notable**: scan-based, same trade-off as the sales dashboard.
+
 ## Reviews
 
 ### `GET /admin/reviews`

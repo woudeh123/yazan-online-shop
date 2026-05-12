@@ -11,6 +11,7 @@ import { MyOrdersComponent } from './features/orders/my-orders.component';
 import { WishlistComponent } from './features/wishlist/wishlist.component';
 import { AccountComponent } from './features/account/account.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { AdminInventoryComponent } from './features/admin-inventory/admin-inventory.component';
 import { AdminGuard } from './admin.guard';
 import { AuthGuard } from './auth.guard';
 
@@ -28,6 +29,7 @@ const routes: Routes = [
   { path: 'faq', component: LegalComponent, data: { page: 'faq' } },
   { path: 'admin', component: AdminComponent, canActivate: [AdminGuard] },
   { path: 'admin/dashboard', component: DashboardComponent, canActivate: [AdminGuard] },
+  { path: 'admin/inventory', component: AdminInventoryComponent, canActivate: [AdminGuard] },
   { path: 'orders', component: MyOrdersComponent, canActivate: [AuthGuard] },
   { path: 'wishlist', component: WishlistComponent, canActivate: [AuthGuard] },
   { path: 'konto', component: AccountComponent, canActivate: [AuthGuard] },

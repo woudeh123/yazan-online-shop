@@ -1292,6 +1292,29 @@ Resources:
             Path: /admin/sales-dashboard
             Method: GET
 
+  # Inventory analytics — comprehensive per-product table + restock /
+  # sale recommendations. Same scan-based pattern as sales_dashboard;
+  # `?format=csv` returns a downloadable CSV instead of JSON.
+  InventoryDashboardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-inventory-dashboard-${Environment}'
+      Handler: inventory_dashboard.handler
+      CodeUri: src/lambdas/admin/
+      Timeout: 30
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref OrdersTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ProductsTable
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/inventory-dashboard
+            Method: GET
+
   # Single Lambda handling AdSpend + Goals admin CRUD. We dispatch by
   # method+path inside the handler (same pattern as AdminCouponsFunction)
   # to avoid spawning four micro-Lambdas for low-volume admin writes.
