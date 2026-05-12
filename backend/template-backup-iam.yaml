@@ -38,6 +38,22 @@ Resources:
               - backup:*
               - backup-storage:*
             Resource: '*'
+          # Creating a BackupVault touches the `aws/backup` AWS-managed KMS
+          # key (default vault encryption). Without these, vault creation
+          # fails with "Insufficient privileges ... requires backup-storage
+          # and KMS permissions". CreateGrant is the critical one — Backup
+          # uses it to obtain ongoing encrypt/decrypt access.
+          - Sid: KmsForBackupVault
+            Effect: Allow
+            Action:
+              - kms:DescribeKey
+              - kms:CreateGrant
+              - kms:GenerateDataKey
+              - kms:Decrypt
+              - kms:Encrypt
+              - kms:ListAliases
+              - kms:ListKeys
+            Resource: '*'
           # AWS Backup auto-creates a service-linked role on first use in an
           # account. The deploy role needs permission to trigger that, but
           # only for the Backup service principals.
