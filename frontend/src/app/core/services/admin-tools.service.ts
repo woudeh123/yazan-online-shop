@@ -49,4 +49,65 @@ export class AdminToolsService {
       responseType: 'blob',
     });
   }
+
+  getInventoryDashboard(): Observable<InventoryDashboardData> {
+    return this.http.get<InventoryDashboardData>(`${this.api}/admin/inventory-dashboard`);
+  }
+
+  downloadInventoryCsv(): Observable<Blob> {
+    return this.http.get(`${this.api}/admin/inventory-dashboard`, {
+      params: { format: 'csv' },
+      responseType: 'blob',
+    });
+  }
+}
+
+export type InventoryStatus = 'oos' | 'critical' | 'low' | 'dead' | 'healthy';
+
+export interface InventoryProductRow {
+  productId: string;
+  name: string;
+  category: string;
+  image: string | null;
+  price: number;
+  cost: number;
+  stock: number;
+  inventoryValue: number;
+  retailValue: number;
+  sold30d: number;
+  sold90d: number;
+  soldAll: number;
+  revenue30d: number;
+  revenueAll: number;
+  profit30d: number;
+  lastSoldAt: string | null;
+  daysIdle: number | null;
+  velocity30d: number;
+  daysOfStockLeft: number | null;
+  reorderQty: number | null;
+  saleDiscountPct: number | null;
+  status: InventoryStatus;
+  hasCost: boolean;
+}
+
+export interface InventorySummary {
+  totalProducts: number;
+  totalInventoryValue: number;
+  totalRetailValue: number;
+  deadStockValue: number;
+  outOfStockCount: number;
+  lowStockCount: number;
+  criticalCount: number;
+  deadStockCount: number;
+  healthyCount: number;
+  reorderUrgentCount: number;
+  saleCandidateCount: number;
+}
+
+export interface InventoryDashboardData {
+  generatedAt: string;
+  summary: InventorySummary;
+  products: InventoryProductRow[];
+  restockRecommendations: InventoryProductRow[];
+  saleCandidates: InventoryProductRow[];
 }

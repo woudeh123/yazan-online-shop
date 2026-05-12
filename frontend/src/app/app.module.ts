@@ -20,6 +20,7 @@ import { WishlistComponent } from './features/wishlist/wishlist.component';
 import { CookieBannerComponent } from './features/cookie-banner/cookie-banner.component';
 import { AccountComponent } from './features/account/account.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { AdminInventoryComponent } from './features/admin-inventory/admin-inventory.component';
 import { SocialProofComponent } from './features/social-proof/social-proof.component';
 import { TrustBadgesComponent } from './features/trust-badges/trust-badges.component';
 import { NewsletterFormComponent } from './features/newsletter/newsletter-form.component';
@@ -61,6 +62,7 @@ export function HttpLoaderFactory(http: HttpClient) {
     CookieBannerComponent,
     AccountComponent,
     DashboardComponent,
+    AdminInventoryComponent,
     SocialProofComponent,
     TrustBadgesComponent,
     NewsletterFormComponent,

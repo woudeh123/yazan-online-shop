@@ -1,0 +1,168 @@
+<section class="inv">
+  <header class="inv__header">
+    <div>
+      <h1>Inventory Analytics</h1>
+      <p class="inv__subtitle" *ngIf="data">
+        Stand: {{ formatDate(data.generatedAt) }} ·
+        {{ data.summary.totalProducts }} Produkte
+      </p>
+    </div>
+    <div class="inv__actions">
+      <button class="btn btn--ghost" (click)="load()" [disabled]="loading">
+        Aktualisieren
+      </button>
+      <button class="btn btn--primary" (click)="downloadCsv()" [disabled]="downloadingCsv || !data">
+        {{ downloadingCsv ? 'Lade…' : 'CSV exportieren' }}
+      </button>
+    </div>
+  </header>
+
+  <p *ngIf="error" class="inv__error">{{ error }}</p>
+  <p *ngIf="loading && !data" class="inv__loading">Lade Daten…</p>
+
+  <ng-container *ngIf="data">
+    <!-- ── KPI cards ──────────────────────────────────────────────────── -->
+    <div class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi__label">Lagerwert</span>
+        <span class="kpi__value">{{ formatMoney(data.summary.totalInventoryValue) }}</span>
+        <span class="kpi__sub">Retail: {{ formatMoney(data.summary.totalRetailValue) }}</span>
+      </article>
+      <article class="kpi kpi--warn" *ngIf="data.summary.outOfStockCount > 0">
+        <span class="kpi__label">Ausverkauft</span>
+        <span class="kpi__value">{{ data.summary.outOfStockCount }}</span>
+        <span class="kpi__sub">Produkte ohne Lagerbestand</span>
+      </article>
+      <article class="kpi kpi--warn" *ngIf="data.summary.criticalCount > 0">
+        <span class="kpi__label">Kritisch</span>
+        <span class="kpi__value">{{ data.summary.criticalCount }}</span>
+        <span class="kpi__sub">&lt; 14 Tage Reichweite</span>
+      </article>
+      <article class="kpi kpi--warn" *ngIf="data.summary.lowStockCount > 0">
+        <span class="kpi__label">Niedriger Bestand</span>
+        <span class="kpi__value">{{ data.summary.lowStockCount }}</span>
+        <span class="kpi__sub">&lt; 5 Stück auf Lager</span>
+      </article>
+      <article class="kpi kpi--alert" *ngIf="data.summary.deadStockCount > 0">
+        <span class="kpi__label">Toter Bestand</span>
+        <span class="kpi__value">{{ data.summary.deadStockCount }}</span>
+        <span class="kpi__sub">Wert: {{ formatMoney(data.summary.deadStockValue) }}</span>
+      </article>
+      <article class="kpi kpi--good">
+        <span class="kpi__label">OK</span>
+        <span class="kpi__value">{{ data.summary.healthyCount }}</span>
+        <span class="kpi__sub">Produkte ohne Auffälligkeiten</span>
+      </article>
+    </div>
+
+    <!-- ── Tabs ───────────────────────────────────────────────────────── -->
+    <div class="tabs">
+      <button class="tab" [class.tab--active]="activeTab === 'all'" (click)="setTab('all')">
+        Alle <span class="tab__count">{{ data.summary.totalProducts }}</span>
+      </button>
+      <button class="tab" [class.tab--active]="activeTab === 'restock'" (click)="setTab('restock')">
+        Nachbestellen <span class="tab__count">{{ data.restockRecommendations.length }}</span>
+      </button>
+      <button class="tab" [class.tab--active]="activeTab === 'sale'" (click)="setTab('sale')">
+        Sale-Kandidaten <span class="tab__count">{{ data.saleCandidates.length }}</span>
+      </button>
+      <button class="tab" [class.tab--active]="activeTab === 'dead'" (click)="setTab('dead')">
+        Tot <span class="tab__count">{{ data.summary.deadStockCount }}</span>
+      </button>
+      <button class="tab" [class.tab--active]="activeTab === 'oos'" (click)="setTab('oos')">
+        Ausverkauft <span class="tab__count">{{ data.summary.outOfStockCount }}</span>
+      </button>
+    </div>
+
+    <!-- ── Filter row ─────────────────────────────────────────────────── -->
+    <div class="filters">
+      <input
+        type="text"
+        class="filters__search"
+        placeholder="Produkt oder Kategorie suchen…"
+        [(ngModel)]="search" />
+      <select class="filters__status" [(ngModel)]="statusFilter">
+        <option value="any">Alle Status</option>
+        <option value="oos">Ausverkauft</option>
+        <option value="critical">Kritisch</option>
+        <option value="low">Niedrig</option>
+        <option value="dead">Tot</option>
+        <option value="healthy">OK</option>
+      </select>
+    </div>
+
+    <!-- ── Restock recommendations callout ────────────────────────────── -->
+    <div *ngIf="activeTab === 'restock' && data.restockRecommendations.length > 0" class="callout">
+      Vorschlag basiert auf Velocity der letzten 30 Tage und einer Ziel-Lagerreichweite von 30 Tagen.
+    </div>
+
+    <!-- ── Sale callout ────────────────────────────────────────────────── -->
+    <div *ngIf="activeTab === 'sale' && data.saleCandidates.length > 0" class="callout">
+      Rabattvorschlag steigt mit Idle-Tagen: ab 60 Tagen 15 %, 120 Tagen 30 %, 180 Tagen 50 %.
+    </div>
+
+    <!-- ── Table ──────────────────────────────────────────────────────── -->
+    <div class="table-wrap">
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th class="sortable" (click)="setSort('name')">Produkt</th>
+            <th>Status</th>
+            <th class="sortable num" (click)="setSort('stock')">Bestand</th>
+            <th class="sortable num" (click)="setSort('sold30d')">Verkauft 30d</th>
+            <th class="sortable num" (click)="setSort('velocity30d')">Velocity</th>
+            <th class="sortable num" (click)="setSort('daysOfStockLeft')">Reichweite</th>
+            <th class="sortable num" (click)="setSort('daysIdle')">Idle</th>
+            <th class="sortable num" (click)="setSort('revenue30d')">Umsatz 30d</th>
+            <th class="sortable num" (click)="setSort('profit30d')">Gewinn 30d</th>
+            <th class="sortable num" (click)="setSort('inventoryValue')">Lagerwert</th>
+            <th>Aktion</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of visibleRows" [class]="'row row--' + r.status">
+            <td class="prod">
+              <img *ngIf="r.image" [src]="r.image" [alt]="r.name" class="prod__img" />
+              <div class="prod__meta">
+                <div class="prod__name">{{ r.name }}</div>
+                <div class="prod__cat" *ngIf="r.category">{{ r.category }}</div>
+              </div>
+            </td>
+            <td>
+              <span class="badge" [class]="'badge--' + r.status">{{ statusLabel(r.status) }}</span>
+            </td>
+            <td class="num">{{ r.stock }}</td>
+            <td class="num">{{ r.sold30d }}</td>
+            <td class="num">
+              {{ r.velocity30d > 0 ? formatNumber(r.velocity30d, 2) + '/d' : '—' }}
+            </td>
+            <td class="num">
+              {{ r.daysOfStockLeft !== null ? formatNumber(r.daysOfStockLeft, 0) + ' d' : '—' }}
+            </td>
+            <td class="num">{{ r.daysIdle !== null ? r.daysIdle + ' d' : '—' }}</td>
+            <td class="num">{{ formatMoney(r.revenue30d) }}</td>
+            <td class="num">
+              <span [title]="r.hasCost ? '' : 'Kostpreis fehlt — Profit kann unvollständig sein'">
+                {{ formatMoney(r.profit30d) }}
+                <span *ngIf="!r.hasCost" class="warn-mark">⚠</span>
+              </span>
+            </td>
+            <td class="num">{{ formatMoney(r.inventoryValue) }}</td>
+            <td class="action">
+              <span *ngIf="r.reorderQty && r.reorderQty > 0" class="suggest suggest--restock">
+                Nachbestellen: {{ r.reorderQty }}
+              </span>
+              <span *ngIf="r.saleDiscountPct" class="suggest suggest--sale">
+                Sale: {{ r.saleDiscountPct }} %
+              </span>
+              <span *ngIf="!r.reorderQty && !r.saleDiscountPct" class="suggest suggest--none">—</span>
+            </td>
+          </tr>
+          <tr *ngIf="visibleRows.length === 0">
+            <td colspan="11" class="empty">Keine Produkte für diesen Filter.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</section>

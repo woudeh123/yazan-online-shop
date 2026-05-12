@@ -19,6 +19,8 @@
       <h1>Produktverwaltung</h1>
       <div class="admin__header-actions">
         <span class="admin__badge">{{ products.length }} Produkte</span>
+        <a routerLink="/admin/dashboard" class="admin__btn admin__btn--ghost">Sales Dashboard</a>
+        <a routerLink="/admin/inventory" class="admin__btn admin__btn--ghost">Inventory Analytics</a>
         <button (click)="goBack.emit()" class="admin__btn admin__btn--ghost">Zum Shop</button>
       </div>
     </div>
