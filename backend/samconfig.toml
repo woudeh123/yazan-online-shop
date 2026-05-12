@@ -7,7 +7,7 @@ version = 0.1
 stack_name = "yazan-shop-dev"
 region = "eu-central-1"
 confirm_changeset = true
-capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
 parameter_overrides = "Environment=dev PayPalMode=sandbox FrontendDomain=https://d2azxxqb6rmik9.cloudfront.net PayPalClientId=PLACEHOLDER PayPalClientSecret=PLACEHOLDER"
 s3_bucket = "yazan-shop"
 s3_prefix = "yazan-shop-dev"
@@ -16,7 +16,7 @@ s3_prefix = "yazan-shop-dev"
 stack_name = "yazan-shop-dev"
 region = "eu-central-1"
 confirm_changeset = false
-capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
 # To deploy dev with the custom domain, override at the CLI:
 #   sam deploy --config-env dev \
 #     --parameter-overrides DomainName=oudehonline.com HostedZoneId=Z... CloudFrontCertArn=arn:aws:acm:us-east-1:...:certificate/<dev-cert>
@@ -28,7 +28,7 @@ s3_prefix = "yazan-shop-dev"
 stack_name = "yazan-shop-prod"
 region = "eu-central-1"
 confirm_changeset = false
-capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
 parameter_overrides = "Environment=prod PayPalMode=live FrontendDomain=https://shop.oudehonline.com PayPalClientId=PLACEHOLDER PayPalClientSecret=PLACEHOLDER"
 s3_bucket = "yazan-shop"
 s3_prefix = "yazan-shop-prod"
