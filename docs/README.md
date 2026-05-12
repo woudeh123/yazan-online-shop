@@ -74,6 +74,7 @@ docs/
 └── operations/                  ← run-book
     ├── deployment-checklist.md
     ├── rollback.md
+    ├── backup-recovery.md
     ├── incident-response.md
     ├── monitoring.md
     └── production-checks.md

@@ -79,4 +79,4 @@ If only one function regressed (and DDB schema didn't change):
 
 - **A live PayPal capture**. Refund instead via `/admin/orders/{id}/refund`.
 - **A sent SES email**. Apologise via a follow-up.
-- **A DynamoDB row that was deleted** by `update_inventory` on stock=0. Restore from PITR (if enabled — currently it is NOT on these tables).
+- **A DynamoDB row that was deleted** by `update_inventory` on stock=0. Restore from PITR — see [backup-recovery.md](./backup-recovery.md) for the procedure.

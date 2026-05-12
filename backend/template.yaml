@@ -146,6 +146,8 @@ Resources:
   # ============================================================================
   # DYNAMODB TABLES
   # ============================================================================
+  # PITR (PointInTimeRecoveryEnabled: true) is on for every table so we can
+  # restore to any second in the last 35 days. See docs/operations/backup-recovery.md.
   ProductsTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -153,6 +155,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-products-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -167,6 +171,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-orders-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: userId
           AttributeType: S
@@ -192,6 +198,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-order-feedback-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: orderId
           AttributeType: S
@@ -212,6 +220,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-reviews-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: userId
           AttributeType: S
@@ -228,6 +238,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-coupons-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: code
           AttributeType: S
@@ -243,6 +255,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-newsletter-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: email
           AttributeType: S
@@ -259,6 +273,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-audit-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: logId
           AttributeType: S
@@ -275,6 +291,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-wishlist-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: userId
           AttributeType: S
@@ -295,6 +313,8 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-ad-spend-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: date
           AttributeType: S
@@ -314,12 +334,87 @@ Resources:
     Properties:
       TableName: !Sub 'yazan-shop-goals-${Environment}'
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: month
           AttributeType: S
       KeySchema:
         - AttributeName: month
           KeyType: HASH
+
+  # ============================================================================
+  # AWS BACKUP (prod only) — weekly snapshots, 90-day retention
+  # ----------------------------------------------------------------------------
+  # PITR above gives us 35 days of continuous restore. AWS Backup adds weekly
+  # snapshots kept for 90 days so we can recover from corruption discovered
+  # later than the PITR window. Dev does not need this — PITR is enough there.
+  # See docs/operations/backup-recovery.md.
+  # ============================================================================
+  BackupVault:
+    Type: AWS::Backup::BackupVault
+    Condition: IsProd
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: !Sub 'yazan-shop-backup-${Environment}'
+
+  BackupRole:
+    Type: AWS::IAM::Role
+    Condition: IsProd
+    Properties:
+      RoleName: !Sub 'yazan-shop-backup-${Environment}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: backup.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # AWS-managed policies that grant the minimum permissions needed for
+        # AWS Backup to snapshot / restore the resources it manages.
+        - arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup
+        - arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForRestores
+
+  BackupPlan:
+    Type: AWS::Backup::BackupPlan
+    Condition: IsProd
+    Properties:
+      BackupPlan:
+        BackupPlanName: !Sub 'yazan-shop-weekly-${Environment}'
+        BackupPlanRule:
+          - RuleName: weekly-90d
+            TargetBackupVault: !Ref BackupVault
+            # Sundays at 03:00 UTC — quietest time for the shop.
+            ScheduleExpression: 'cron(0 3 ? * SUN *)'
+            StartWindowMinutes: 60
+            CompletionWindowMinutes: 180
+            Lifecycle:
+              DeleteAfterDays: 90
+
+  # One selection covers all 10 tables — they share a tag we set below via
+  # Conditions: applied to the BackupSelection itself (not the tables) so we
+  # don't have to re-tag every table individually.
+  BackupSelection:
+    Type: AWS::Backup::BackupSelection
+    Condition: IsProd
+    Properties:
+      BackupPlanId: !Ref BackupPlan
+      BackupSelection:
+        SelectionName: yazan-shop-tables
+        IamRoleArn: !GetAtt BackupRole.Arn
+        Resources:
+          - !GetAtt ProductsTable.Arn
+          - !GetAtt OrdersTable.Arn
+          - !GetAtt OrderFeedbackTable.Arn
+          - !GetAtt ShopReviewsTable.Arn
+          - !GetAtt CouponsTable.Arn
+          - !GetAtt NewsletterTable.Arn
+          - !GetAtt AuditLogTable.Arn
+          - !GetAtt WishlistTable.Arn
+          - !GetAtt AdSpendTable.Arn
+          - !GetAtt GoalsTable.Arn
 
   # ============================================================================
   # LAMBDA LAYER
@@ -1861,3 +1956,11 @@ Outputs:
       - HasDocsDomain
       - !If [IsProd, !Sub 'https://swagger.${DomainName}', !Sub 'https://swagger-dev.${DomainName}']
       - ''
+
+  BackupVaultName:
+    Description: AWS Backup vault holding weekly 90-day snapshots (prod only; empty in dev).
+    Value: !If [IsProd, !Ref BackupVault, '']
+
+  BackupPlanId:
+    Description: AWS Backup plan ID (prod only; empty in dev).
+    Value: !If [IsProd, !Ref BackupPlan, '']

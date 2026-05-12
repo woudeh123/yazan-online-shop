@@ -137,6 +137,8 @@ Resources:
                   - sns:*
                   - sqs:*
                   - events:*
+                  - backup:*
+                  - backup-storage:*
                 Resource: '*'
               - Sid: IamForServiceRoles
                 Effect: Allow
