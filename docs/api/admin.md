@@ -70,6 +70,18 @@ Every admin endpoint enforces `is_admin(event)` and writes an audit row via `sha
 - **Flow**: scans `Orders + Products + AdSpend + Goals`, computes the metrics listed in the handler docstring (revenue by bucket, net profit, ROAS, return rate, dead stock, low stock, top products, goal progress, sparkline).
 - **Notable**: scan-based. Replace with a precomputed nightly summary table once Orders > ~100k.
 
+### `GET|POST|PATCH|DELETE /admin/todos[/...]`
+
+- **Lambda**: `lambdas/admin/todos.py` (single dispatcher).
+- **Storage**: `TodosTable` — composite PK `(userId, itemId)` so each admin has a private list. PITR enabled; included in the prod backup plan.
+- **Routes**:
+  - `GET    /admin/todos` — list the caller's items (newest first).
+  - `POST   /admin/todos` — create a new item (title required; type ∈ task / reminder / goal / note).
+  - `PATCH  /admin/todos/{itemId}` — partial update (status, fields, images).
+  - `DELETE /admin/todos/{itemId}` — remove the row (S3 images intentionally not deleted).
+  - `POST   /admin/todos/upload-url` — pre-signed S3 POST for attaching an image, key prefix `todos/<userId>/<uuid>/...` so it never lands in the public product gallery.
+- **Frontend**: [`features/admin-todos/admin-todos.component.ts`](../../frontend/src/app/features/admin-todos/admin-todos.component.ts) at route `/admin/todos`.
+
 ### `GET /admin/inventory-dashboard`
 
 - **Lambda**: `lambdas/admin/inventory_dashboard.py`

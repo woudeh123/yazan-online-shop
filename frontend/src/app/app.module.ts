@@ -21,6 +21,7 @@ import { CookieBannerComponent } from './features/cookie-banner/cookie-banner.co
 import { AccountComponent } from './features/account/account.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { AdminInventoryComponent } from './features/admin-inventory/admin-inventory.component';
+import { AdminTodosComponent } from './features/admin-todos/admin-todos.component';
 import { SocialProofComponent } from './features/social-proof/social-proof.component';
 import { TrustBadgesComponent } from './features/trust-badges/trust-badges.component';
 import { NewsletterFormComponent } from './features/newsletter/newsletter-form.component';
@@ -63,6 +64,7 @@ export function HttpLoaderFactory(http: HttpClient) {
     AccountComponent,
     DashboardComponent,
     AdminInventoryComponent,
+    AdminTodosComponent,
     SocialProofComponent,
     TrustBadgesComponent,
     NewsletterFormComponent,

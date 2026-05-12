@@ -1,0 +1,182 @@
+<section class="todos">
+  <header class="todos__header">
+    <div>
+      <h1>Persönlicher Assistant</h1>
+      <p class="todos__subtitle">Tasks · Reminders · Ziele · Notizen</p>
+    </div>
+    <div class="todos__actions">
+      <button class="btn btn--ghost" (click)="load()" [disabled]="loading">Aktualisieren</button>
+      <button class="btn btn--primary" (click)="openComposer()">+ Neu</button>
+    </div>
+  </header>
+
+  <p *ngIf="error" class="todos__error">{{ error }}</p>
+
+  <!-- ── Composer ───────────────────────────────────────────────────────── -->
+  <div *ngIf="composerOpen" class="composer">
+    <div class="composer__row">
+      <input
+        class="composer__title"
+        placeholder="Titel (z. B. 'Lieferant XYZ anrufen')"
+        [(ngModel)]="newItem.title"
+        maxlength="200" />
+      <select [(ngModel)]="newItem.type" class="composer__select">
+        <option *ngFor="let t of types" [value]="t">{{ t }}</option>
+      </select>
+      <select [(ngModel)]="newItem.priority" class="composer__select">
+        <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+      </select>
+      <input type="date" [(ngModel)]="newItem.dueDate" class="composer__date" />
+    </div>
+    <textarea
+      class="composer__desc"
+      placeholder="Notizen / Beschreibung (optional)"
+      rows="3"
+      [(ngModel)]="newItem.description"
+      maxlength="5000"></textarea>
+    <input
+      class="composer__tags"
+      placeholder="Tags, komma-getrennt (z. B. 'einkauf, dringend')"
+      [(ngModel)]="newItem.tags" />
+
+    <div class="composer__images" *ngIf="newImages.length">
+      <div *ngFor="let url of newImages" class="thumb">
+        <img [src]="url" alt="" />
+        <button class="thumb__rm" (click)="removeImage('compose', url)" title="Entfernen">×</button>
+      </div>
+    </div>
+
+    <div class="composer__bottom">
+      <label class="btn btn--ghost">
+        Bild anhängen
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          multiple
+          hidden
+          (change)="onFilePicked($event, 'compose')" />
+      </label>
+      <span *ngIf="uploading" class="muted">Lade…</span>
+      <div class="composer__bottom-actions">
+        <button class="btn btn--ghost" (click)="cancelCompose()" [disabled]="saving">Abbrechen</button>
+        <button
+          class="btn btn--primary"
+          (click)="addItem()"
+          [disabled]="saving || !newItem.title.trim() || uploading">
+          {{ saving ? 'Speichere…' : 'Speichern' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Tabs + filters ─────────────────────────────────────────────────── -->
+  <div class="tabs">
+    <button class="tab" [class.tab--active]="activeTab === 'open'" (click)="activeTab = 'open'">
+      Offen <span class="tab__count">{{ counts('open') }}</span>
+    </button>
+    <button class="tab" [class.tab--active]="activeTab === 'done'" (click)="activeTab = 'done'">
+      Erledigt <span class="tab__count">{{ counts('done') }}</span>
+    </button>
+    <button class="tab" [class.tab--active]="activeTab === 'archived'" (click)="activeTab = 'archived'">
+      Archiv <span class="tab__count">{{ counts('archived') }}</span>
+    </button>
+    <button class="tab" [class.tab--active]="activeTab === 'all'" (click)="activeTab = 'all'">
+      Alle <span class="tab__count">{{ counts('all') }}</span>
+    </button>
+  </div>
+
+  <div class="filters">
+    <input
+      type="text"
+      class="filters__search"
+      placeholder="Suche in Titel / Beschreibung / Tags…"
+      [(ngModel)]="search" />
+    <select [(ngModel)]="typeFilter" class="filters__select">
+      <option value="any">Alle Typen</option>
+      <option *ngFor="let t of types" [value]="t">{{ t }}</option>
+    </select>
+  </div>
+
+  <!-- ── List ───────────────────────────────────────────────────────────── -->
+  <p *ngIf="loading" class="muted">Lade…</p>
+
+  <ul class="list" *ngIf="!loading">
+    <li
+      *ngFor="let i of visible"
+      class="item"
+      [class.item--done]="i.status === 'done'"
+      [class.item--archived]="i.status === 'archived'"
+      [class.item--overdue]="isOverdue(i)"
+      [class]="'item--type-' + i.type">
+      <input
+        type="checkbox"
+        class="item__check"
+        [checked]="i.status === 'done'"
+        (change)="toggleDone(i)"
+        [disabled]="i.status === 'archived'" />
+
+      <!-- View mode -->
+      <ng-container *ngIf="editingId !== i.itemId">
+        <div class="item__body">
+          <div class="item__title-row">
+            <span class="item__title">{{ i.title }}</span>
+            <span class="badge" [class]="'badge--' + i.type">{{ i.type }}</span>
+            <span class="badge badge--pri-{{ i.priority }}">{{ i.priority }}</span>
+            <span *ngIf="i.dueDate" class="badge badge--due" [class.badge--overdue]="isOverdue(i)">
+              {{ formatDate(i.dueDate) }}
+            </span>
+          </div>
+          <p *ngIf="i.description" class="item__desc">{{ i.description }}</p>
+          <div *ngIf="i.tags.length" class="item__tags">
+            <span *ngFor="let t of i.tags" class="tag">#{{ t }}</span>
+          </div>
+          <div *ngIf="i.images.length" class="item__images">
+            <div *ngFor="let url of i.images" class="thumb thumb--sm">
+              <a [href]="url" target="_blank" rel="noopener"><img [src]="url" alt="" /></a>
+              <button class="thumb__rm" (click)="removeImage(i, url)" title="Entfernen">×</button>
+            </div>
+          </div>
+        </div>
+        <div class="item__actions">
+          <label class="iconbtn" title="Bild anhängen">
+            📎
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              hidden
+              (change)="onFilePicked($event, i)" />
+          </label>
+          <button class="iconbtn" (click)="startEdit(i)" title="Bearbeiten">✏️</button>
+          <button
+            class="iconbtn"
+            *ngIf="i.status !== 'archived'"
+            (click)="archive(i)"
+            title="Archivieren">📥</button>
+          <button class="iconbtn" (click)="deleteItem(i)" title="Löschen">🗑</button>
+        </div>
+      </ng-container>
+
+      <!-- Edit mode -->
+      <div *ngIf="editingId === i.itemId" class="item__edit">
+        <input class="composer__title" [(ngModel)]="editDraft.title" maxlength="200" />
+        <div class="composer__row">
+          <select [(ngModel)]="editDraft.type" class="composer__select">
+            <option *ngFor="let t of types" [value]="t">{{ t }}</option>
+          </select>
+          <select [(ngModel)]="editDraft.priority" class="composer__select">
+            <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+          </select>
+          <input type="date" [(ngModel)]="editDraft.dueDate" class="composer__date" />
+        </div>
+        <textarea class="composer__desc" rows="3" [(ngModel)]="editDraft.description" maxlength="5000"></textarea>
+        <div class="composer__bottom-actions">
+          <button class="btn btn--ghost" (click)="cancelEdit()">Abbrechen</button>
+          <button class="btn btn--primary" (click)="saveEdit(i)">Speichern</button>
+        </div>
+      </div>
+    </li>
+
+    <li *ngIf="visible.length === 0" class="empty">Keine Einträge für diesen Filter.</li>
+  </ul>
+</section>
