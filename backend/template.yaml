@@ -343,78 +343,11 @@ Resources:
         - AttributeName: month
           KeyType: HASH
 
-  # ============================================================================
-  # AWS BACKUP (prod only) — weekly snapshots, 90-day retention
-  # ----------------------------------------------------------------------------
-  # PITR above gives us 35 days of continuous restore. AWS Backup adds weekly
-  # snapshots kept for 90 days so we can recover from corruption discovered
-  # later than the PITR window. Dev does not need this — PITR is enough there.
-  # See docs/operations/backup-recovery.md.
-  # ============================================================================
-  BackupVault:
-    Type: AWS::Backup::BackupVault
-    Condition: IsProd
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      BackupVaultName: !Sub 'yazan-shop-backup-${Environment}'
-
-  BackupRole:
-    Type: AWS::IAM::Role
-    Condition: IsProd
-    Properties:
-      RoleName: !Sub 'yazan-shop-backup-${Environment}'
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: backup.amazonaws.com
-            Action: sts:AssumeRole
-      ManagedPolicyArns:
-        # AWS-managed policies that grant the minimum permissions needed for
-        # AWS Backup to snapshot / restore the resources it manages.
-        - arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup
-        - arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForRestores
-
-  BackupPlan:
-    Type: AWS::Backup::BackupPlan
-    Condition: IsProd
-    Properties:
-      BackupPlan:
-        BackupPlanName: !Sub 'yazan-shop-weekly-${Environment}'
-        BackupPlanRule:
-          - RuleName: weekly-90d
-            TargetBackupVault: !Ref BackupVault
-            # Sundays at 03:00 UTC — quietest time for the shop.
-            ScheduleExpression: 'cron(0 3 ? * SUN *)'
-            StartWindowMinutes: 60
-            CompletionWindowMinutes: 180
-            Lifecycle:
-              DeleteAfterDays: 90
-
-  # One selection covers all 10 tables — they share a tag we set below via
-  # Conditions: applied to the BackupSelection itself (not the tables) so we
-  # don't have to re-tag every table individually.
-  BackupSelection:
-    Type: AWS::Backup::BackupSelection
-    Condition: IsProd
-    Properties:
-      BackupPlanId: !Ref BackupPlan
-      BackupSelection:
-        SelectionName: yazan-shop-tables
-        IamRoleArn: !GetAtt BackupRole.Arn
-        Resources:
-          - !GetAtt ProductsTable.Arn
-          - !GetAtt OrdersTable.Arn
-          - !GetAtt OrderFeedbackTable.Arn
-          - !GetAtt ShopReviewsTable.Arn
-          - !GetAtt CouponsTable.Arn
-          - !GetAtt NewsletterTable.Arn
-          - !GetAtt AuditLogTable.Arn
-          - !GetAtt WishlistTable.Arn
-          - !GetAtt AdSpendTable.Arn
-          - !GetAtt GoalsTable.Arn
+  # AWS Backup (weekly 90-day snapshots) lives in its own stack:
+  # backend/template-backup.yaml → yazan-shop-backup-prod.
+  # Splitting decouples backup-config changes from app deploys — a failure in
+  # the backup stack cannot roll back this stack's DDB tables or Lambdas.
+  # PITR above remains the primary protection (35-day continuous, both envs).
 
   # ============================================================================
   # LAMBDA LAYER
@@ -1957,10 +1890,3 @@ Outputs:
       - !If [IsProd, !Sub 'https://swagger.${DomainName}', !Sub 'https://swagger-dev.${DomainName}']
       - ''
 
-  BackupVaultName:
-    Description: AWS Backup vault holding weekly 90-day snapshots (prod only; empty in dev).
-    Value: !If [IsProd, !Ref BackupVault, '']
-
-  BackupPlanId:
-    Description: AWS Backup plan ID (prod only; empty in dev).
-    Value: !If [IsProd, !Ref BackupPlan, '']

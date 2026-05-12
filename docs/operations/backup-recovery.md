@@ -8,12 +8,12 @@ Written so a junior engineer with a fresh laptop and AWS CLI access can do the r
 
 ## What's protected (and how)
 
-We have **two layers** of protection. Both are configured in `backend/template.yaml`.
+We have **two layers** of protection, deployed via **two separate stacks**.
 
-| Layer | What it gives you | Retention | Where it lives | Cost |
+| Layer | What it gives you | Retention | Stack / file | Cost |
 |---|---|---|---|---|
-| **Point-In-Time Recovery (PITR)** | Restore any table to **any second** in the window | **35 days** | Built into each DynamoDB table | ~$0.20 / GB-month per table |
-| **AWS Backup weekly snapshots** (prod only) | Restore to a **Sunday 03:00 UTC** snapshot | **90 days** | `yazan-shop-backup-prod` vault | Cents per GB |
+| **Point-In-Time Recovery (PITR)** | Restore any table to **any second** in the window | **35 days** | `yazan-shop-{dev,prod}` (per-table in `backend/template.yaml`) | ~$0.20 / GB-month per table |
+| **AWS Backup weekly snapshots** (prod only) | Restore to a **Sunday 03:00 UTC** snapshot | **90 days** | `yazan-shop-backup-prod` (`backend/template-backup.yaml`) | Cents per GB |
 
 All 10 tables are covered:
 
@@ -21,7 +21,35 @@ All 10 tables are covered:
 `yazan-shop-reviews`, `yazan-shop-coupons`, `yazan-shop-newsletter`,
 `yazan-shop-audit`, `yazan-shop-wishlist`, `yazan-shop-ad-spend`, `yazan-shop-goals`.
 
-> **Dev** only has PITR. The weekly AWS Backup plan is `Condition: IsProd` — there's no business reason to pay for long-term dev snapshots.
+> **Dev** only has PITR. The weekly snapshot stack is prod-only — no business reason to pay for long-term dev snapshots.
+
+> **Why two stacks?** A backup-config failure must NOT roll back the app stack. They have completely different change cadences (app: daily; backup: maybe once a year), and isolating them is the standard pattern for shared-fate-free deploys.
+
+## Deploying the backup stack (one-time)
+
+The backup stack is deployed **manually, once**, and lives independently of the daily prod deploys.
+
+```bash
+cd backend
+sam deploy \
+  --template-file template-backup.yaml \
+  --stack-name yazan-shop-backup-prod \
+  --region eu-central-1 \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --no-confirm-changeset \
+  --s3-bucket yazan-shop \
+  --s3-prefix yazan-shop-backup-prod \
+  --parameter-overrides Environment=prod
+```
+
+Verify it succeeded:
+
+```bash
+aws backup list-backup-plans --query 'BackupPlansList[?BackupPlanName==`yazan-shop-weekly-prod`]'
+aws backup list-backup-selections --backup-plan-id <plan-id-from-above>
+```
+
+Re-deploy is only needed when the schedule, retention, or selected tables change — not on every app release.
 
 ---
 

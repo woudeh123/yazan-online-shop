@@ -1,0 +1,110 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: |
+  Yazan Shop — AWS Backup vault + weekly plan for all 10 DynamoDB tables.
+  Deployed as a SEPARATE stack from yazan-shop-prod so a backup-config failure
+  cannot roll back the application stack. Deploy once, change rarely.
+
+  Companion to PITR (set per-table in backend/template.yaml):
+    - PITR  → continuous, 35-day point-in-time restore (always on)
+    - This  → weekly snapshot, 90-day retention (defence-in-depth)
+
+  Deploy:
+    cd backend
+    sam deploy \
+      --template-file template-backup.yaml \
+      --stack-name yazan-shop-backup-prod \
+      --region eu-central-1 \
+      --capabilities CAPABILITY_NAMED_IAM \
+      --no-confirm-changeset \
+      --s3-bucket yazan-shop \
+      --s3-prefix yazan-shop-backup-prod \
+      --parameter-overrides Environment=prod
+
+  See docs/operations/backup-recovery.md for the restore procedure.
+
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [prod]
+    Default: prod
+    Description: |
+      Only prod is supported. Dev gets PITR alone; long-term weekly snapshots
+      are not worth the AWS Backup storage cost for a non-customer-facing env.
+
+Resources:
+  # Holds the recovery points. Retain on delete so deleting the stack does
+  # NOT delete the snapshots — the whole point of a backup is to survive
+  # operator mistakes, including "I deleted the wrong stack".
+  BackupVault:
+    Type: AWS::Backup::BackupVault
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: !Sub 'yazan-shop-backup-${Environment}'
+
+  # AWS Backup assumes this role to read the DDB tables (Backup policy) and to
+  # write back during a restore (Restores policy). Both are AWS-managed.
+  BackupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'yazan-shop-backup-${Environment}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: backup.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup
+        - arn:aws:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForRestores
+
+  BackupPlan:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: !Sub 'yazan-shop-weekly-${Environment}'
+        BackupPlanRule:
+          - RuleName: weekly-90d
+            TargetBackupVault: !Ref BackupVault
+            # Sundays at 03:00 UTC — quietest time for the shop.
+            ScheduleExpression: 'cron(0 3 ? * SUN *)'
+            StartWindowMinutes: 60
+            CompletionWindowMinutes: 180
+            Lifecycle:
+              DeleteAfterDays: 90
+
+  # Tables are referenced by ARN built from naming convention rather than by
+  # cross-stack import — keeps this stack independent and re-deployable even
+  # if the app stack is mid-update.
+  BackupSelection:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref BackupPlan
+      BackupSelection:
+        SelectionName: yazan-shop-tables
+        IamRoleArn: !GetAtt BackupRole.Arn
+        Resources:
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-products-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-orders-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-order-feedback-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-reviews-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-coupons-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-newsletter-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-audit-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-wishlist-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-ad-spend-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-goals-${Environment}'
+
+Outputs:
+  BackupVaultName:
+    Description: AWS Backup vault holding weekly 90-day snapshots.
+    Value: !Ref BackupVault
+
+  BackupPlanId:
+    Description: AWS Backup plan ID.
+    Value: !Ref BackupPlan
+
+  BackupRoleArn:
+    Description: IAM role assumed by AWS Backup for snapshot + restore.
+    Value: !GetAtt BackupRole.Arn
