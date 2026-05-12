@@ -48,6 +48,12 @@ def handler(event, context):
             stock = require_int(stock_raw, "stock", min_val=0, max_val=100_000)
         else:
             stock = None
+        cost_raw = body.get("cost")
+        cost: Decimal | None
+        if cost_raw is None or cost_raw == "":
+            cost = None
+        else:
+            cost = require_decimal(cost_raw, "cost", min_val=0, max_val=1_000_000)
     except ValidationError as e:
         return error(str(e), 400)
 
@@ -93,6 +99,10 @@ def handler(event, context):
             update_expr += ", stock = :stock"
             expr_values[":stock"] = stock
 
+        if cost is not None:
+            update_expr += ", cost = :cost"
+            expr_values[":cost"] = cost
+
         table.update_item(
             Key={"id": product_id},
             UpdateExpression=update_expr,
@@ -110,6 +120,8 @@ def handler(event, context):
         }
         if stock is not None:
             updated["stock"] = stock
+        if cost is not None:
+            updated["cost"] = float(cost)
         return success(updated)
     except Exception as e:
         print(f"Error updating product: {e}")

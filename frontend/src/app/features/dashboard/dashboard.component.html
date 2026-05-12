@@ -1,59 +1,268 @@
-<section class="dashboard">
-  <div class="dashboard__inner">
-    <header class="dashboard__head">
-      <h1>Sales Dashboard</h1>
-      <button type="button" class="btn btn--outline btn--sm" (click)="load()" [disabled]="loading">
+<section class="founder">
+  <div class="founder__inner">
+
+    <header class="founder__head">
+      <div>
+        <h1>Founder Dashboard</h1>
+        <p class="founder__sub" *ngIf="data">Stand: {{ data.generatedAt | date:'dd.MM.yyyy HH:mm' }}</p>
+      </div>
+      <button type="button" class="founder__refresh" (click)="load()" [disabled]="loading">
         {{ loading ? 'Lädt …' : 'Aktualisieren' }}
       </button>
     </header>
 
-    <p *ngIf="error" class="dashboard__error">{{ error }}</p>
+    <p *ngIf="error" class="founder__error">{{ error }}</p>
 
-    <div *ngIf="data" class="dashboard__cards">
-      <div class="kpi">
-        <span class="kpi__label">Umsatz heute</span>
-        <strong class="kpi__value">{{ formatPrice(data.revenue.today) }}</strong>
-        <span class="kpi__sub">{{ data.orderCount.today || 0 }} Bestellungen</span>
-      </div>
-      <div class="kpi">
-        <span class="kpi__label">Letzte 7 Tage</span>
-        <strong class="kpi__value">{{ formatPrice(data.revenue.last7) }}</strong>
-        <span class="kpi__sub">{{ data.orderCount.last7 || 0 }} Bestellungen</span>
-      </div>
-      <div class="kpi">
-        <span class="kpi__label">Letzte 30 Tage</span>
-        <strong class="kpi__value">{{ formatPrice(data.revenue.last30) }}</strong>
-        <span class="kpi__sub">{{ data.orderCount.last30 || 0 }} Bestellungen</span>
-      </div>
-      <div class="kpi">
-        <span class="kpi__label">Gesamt</span>
-        <strong class="kpi__value">{{ formatPrice(data.revenue.all) }}</strong>
-        <span class="kpi__sub">{{ data.orderCount.all || 0 }} Bestellungen</span>
-      </div>
-      <div class="kpi kpi--accent">
-        <span class="kpi__label">Ø Bestellwert (30 Tage)</span>
-        <strong class="kpi__value">{{ formatPrice(data.averageOrderValueLast30) }}</strong>
-      </div>
-    </div>
+    <ng-container *ngIf="data">
 
-    <div *ngIf="data" class="dashboard__top">
-      <h2>Top-Produkte (letzte 30 Tage)</h2>
-      <table class="dashboard__table">
-        <thead>
-          <tr><th>Produkt</th><th>Verkauft</th><th>Umsatz</th></tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let p of data.topProductsLast30">
-            <td>{{ p.name }}</td>
-            <td>{{ p.units }}×</td>
-            <td>{{ formatPrice(p.revenue) }}</td>
-          </tr>
-          <tr *ngIf="data.topProductsLast30.length === 0">
-            <td colspan="3" style="text-align:center;color:#888">Noch keine Verkäufe in den letzten 30 Tagen.</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="dashboard__hint">Stand: {{ data.generatedAt | date:'dd.MM.yyyy HH:mm' }}</p>
-    </div>
+      <!-- ── HERO: Monthly profit goal ───────────────────────────────────── -->
+      <div class="founder__hero" [attr.data-status]="goalStatus()">
+        <div class="founder__hero-head">
+          <span class="founder__hero-label">Monatsziel · {{ data.goal.month }}</span>
+          <button *ngIf="!editingGoal" class="founder__link" (click)="startEditGoal()">Ziel ändern</button>
+        </div>
+
+        <div *ngIf="!editingGoal" class="founder__hero-body">
+          <div class="founder__hero-numbers">
+            <strong>{{ formatPrice(data.goal.profitMtd) }}</strong>
+            <span>von {{ formatPrice(data.goal.profitGoal) }} Gewinn</span>
+          </div>
+          <div class="founder__progress">
+            <div class="founder__progress-bar"
+                 [style.width.%]="Math.min(100, data.goal.progressPct || 0)"
+                 [attr.data-status]="goalStatus()"></div>
+          </div>
+          <div class="founder__hero-meta">
+            <span>{{ formatPct(data.goal.progressPct) }} erreicht</span>
+            <span *ngIf="data.goal.profitGoal === 0">→ Tipp: Ziel setzen, um Fortschritt zu sehen</span>
+          </div>
+        </div>
+
+        <div *ngIf="editingGoal" class="founder__hero-edit">
+          <label>Gewinnziel für {{ data.goal.month }} (€)</label>
+          <input type="number" min="0" step="50" [(ngModel)]="goalDraft" name="goalDraft">
+          <div class="founder__hero-edit-actions">
+            <button class="founder__btn founder__btn--primary" (click)="saveGoal()" [disabled]="savingGoal">
+              {{ savingGoal ? 'Speichert …' : 'Speichern' }}
+            </button>
+            <button class="founder__btn" (click)="cancelEditGoal()" [disabled]="savingGoal">Abbrechen</button>
+          </div>
+          <p *ngIf="goalError" class="founder__error">{{ goalError }}</p>
+        </div>
+      </div>
+
+      <!-- ── ROW 1: TOP-KPIs ─────────────────────────────────────────────── -->
+      <div class="founder__row">
+        <div class="kpi" [attr.data-status]="profitStatus()">
+          <span class="kpi__label">Nettogewinn (30 T)</span>
+          <strong class="kpi__value">{{ formatPrice(data.netProfitLast30) }}</strong>
+          <span class="kpi__hint">
+            Brutto {{ formatPrice(data.grossProfitLast30) }} − Werbung {{ formatPrice(data.adSpendLast30) }}
+          </span>
+        </div>
+
+        <div class="kpi" [attr.data-status]="marginStatus()">
+          <span class="kpi__label">Marge</span>
+          <strong class="kpi__value">{{ formatPct(data.profitMarginPctLast30) }}</strong>
+          <span class="kpi__hint">Ziel ≥ 12 %</span>
+        </div>
+
+        <div class="kpi" [attr.data-status]="trendStatus()">
+          <span class="kpi__label">Trend 30 T</span>
+          <strong class="kpi__value">{{ formatPct(data.revenueTrendPct, true) }}</strong>
+          <svg class="kpi__spark" viewBox="0 0 200 40" preserveAspectRatio="none">
+            <polyline [attr.points]="sparkPath()" fill="none" stroke="currentColor" stroke-width="2"></polyline>
+          </svg>
+        </div>
+
+        <div class="kpi" [attr.data-status]="roasStatus()">
+          <span class="kpi__label">ROAS</span>
+          <strong class="kpi__value">{{ data.roasLast30 !== null ? (data.roasLast30 | number:'1.2-2') + '×' : '–' }}</strong>
+          <span class="kpi__hint">Werbung 30 T: {{ formatPrice(data.adSpendLast30) }}</span>
+        </div>
+
+        <div class="kpi" [attr.data-status]="'neutral'">
+          <span class="kpi__label">Umsatz heute</span>
+          <strong class="kpi__value">{{ formatPrice(data.revenue.today) }}</strong>
+          <span class="kpi__hint">{{ data.orderCount.today || 0 }} Bestellungen</span>
+        </div>
+      </div>
+
+      <!-- ── ROW 2: Alerts + secondary metrics ───────────────────────────── -->
+      <div class="founder__row founder__row--split">
+        <div class="founder__panel">
+          <h2>Hinweise</h2>
+          <ul class="founder__alerts" *ngIf="alerts().length > 0">
+            <li *ngFor="let a of alerts()" [attr.data-status]="a.severity">
+              <span class="dot"></span>{{ a.text }}
+            </li>
+          </ul>
+          <p *ngIf="alerts().length === 0" class="founder__empty">
+            Keine offenen Hinweise. Sauberer Stand — weitermachen. 💪
+          </p>
+        </div>
+
+        <div class="founder__panel founder__panel--compact">
+          <h2>Schnellzahlen 30 T</h2>
+          <div class="founder__mini">
+            <div>
+              <span>Umsatz</span>
+              <strong>{{ formatPrice(data.revenue.last30) }}</strong>
+            </div>
+            <div>
+              <span>Bestellungen</span>
+              <strong>{{ data.orderCount.last30 || 0 }}</strong>
+            </div>
+            <div>
+              <span>Ø Bestellwert</span>
+              <strong>{{ formatPrice(data.averageOrderValueLast30) }}</strong>
+            </div>
+            <div [attr.data-status]="returnRateStatus()">
+              <span>Retourenquote</span>
+              <strong>{{ formatPct(data.returnRateLast30Pct) }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ROW 3: Profit leaders + dead stock ──────────────────────────── -->
+      <div class="founder__row founder__row--split">
+        <div class="founder__panel">
+          <h2>Profit-Sieger (30 T)</h2>
+          <p class="founder__hint">Nach echtem Gewinn, nicht nach Umsatz.</p>
+          <table class="founder__table" *ngIf="data.profitLeadersLast30.length > 0">
+            <thead>
+              <tr><th>Produkt</th><th>Stk</th><th>Gewinn</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of data.profitLeadersLast30">
+                <td>
+                  {{ p.name }}
+                  <span *ngIf="!p.hasCost" class="founder__pill founder__pill--warn" title="Einkaufspreis fehlt — Gewinn wird unterschätzt.">
+                    Einkauf fehlt
+                  </span>
+                </td>
+                <td>{{ p.units }}×</td>
+                <td><strong>{{ formatPrice(p.profit) }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p *ngIf="data.profitLeadersLast30.length === 0" class="founder__empty">
+            Noch keine Verkäufe in den letzten 30 Tagen.
+          </p>
+        </div>
+
+        <div class="founder__panel">
+          <h2>Tote Bestände</h2>
+          <p class="founder__hint">> 60 Tage ohne Verkauf — gebundenes Kapital.</p>
+          <table class="founder__table" *ngIf="data.deadStock.length > 0">
+            <thead>
+              <tr><th>Produkt</th><th>Stk</th><th>Gebunden</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let d of data.deadStock">
+                <td>{{ d.name }}</td>
+                <td>{{ d.stock }}</td>
+                <td>{{ formatPrice(d.tiedUpCapital) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p *ngIf="data.deadStock.length === 0" class="founder__empty">
+            Kein totes Lager — sauber. 👍
+          </p>
+        </div>
+      </div>
+
+      <!-- ── ROW 4: Inventory warnings + Top revenue products ────────────── -->
+      <div class="founder__row founder__row--split">
+        <div class="founder__panel">
+          <h2>Bestandswarnungen</h2>
+          <ul class="founder__list" *ngIf="data.inventoryWarnings.length > 0">
+            <li *ngFor="let w of data.inventoryWarnings" [attr.data-status]="lowStockStatus(w.stock)">
+              <span class="dot"></span>{{ w.name }} — nur noch <strong>{{ w.stock }}</strong> auf Lager
+            </li>
+          </ul>
+          <p *ngIf="data.inventoryWarnings.length === 0" class="founder__empty">
+            Alle Bestände im grünen Bereich.
+          </p>
+        </div>
+
+        <div class="founder__panel">
+          <h2>Top nach Umsatz (30 T)</h2>
+          <table class="founder__table" *ngIf="data.topProductsLast30.length > 0">
+            <thead>
+              <tr><th>Produkt</th><th>Stk</th><th>Umsatz</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let p of data.topProductsLast30">
+                <td>{{ p.name }}</td>
+                <td>{{ p.units }}×</td>
+                <td>{{ formatPrice(p.revenue) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p *ngIf="data.topProductsLast30.length === 0" class="founder__empty">
+            Noch keine Verkäufe in den letzten 30 Tagen.
+          </p>
+        </div>
+      </div>
+
+      <!-- ── Ad spend panel (collapsible) ────────────────────────────────── -->
+      <div class="founder__panel founder__adspend">
+        <div class="founder__panel-head">
+          <h2>Werbeausgaben</h2>
+          <button class="founder__link" (click)="toggleAdSpendPanel()">
+            {{ showAdSpendPanel ? 'Schließen' : 'Eintragen / anzeigen' }}
+          </button>
+        </div>
+
+        <div *ngIf="showAdSpendPanel">
+          <form class="founder__adspend-form" (ngSubmit)="saveAdSpend()" #f="ngForm">
+            <div>
+              <label>Datum</label>
+              <input type="date" name="adDate" [(ngModel)]="adForm.date" required>
+            </div>
+            <div>
+              <label>Kanal</label>
+              <select name="adChannel" [(ngModel)]="adForm.channel">
+                <option value="google_ads">Google Ads</option>
+                <option value="meta_ads">Meta Ads</option>
+                <option value="tiktok_ads">TikTok</option>
+                <option value="influencer">Influencer</option>
+                <option value="other">Andere</option>
+              </select>
+            </div>
+            <div>
+              <label>Betrag (€)</label>
+              <input type="number" min="0" step="0.01" name="adAmount" [(ngModel)]="adForm.amount" required>
+            </div>
+            <button class="founder__btn founder__btn--primary" type="submit" [disabled]="savingAdSpend">
+              {{ savingAdSpend ? 'Speichert …' : 'Hinzufügen' }}
+            </button>
+          </form>
+          <p *ngIf="adSpendError" class="founder__error">{{ adSpendError }}</p>
+
+          <table class="founder__table founder__table--sm" *ngIf="adSpendList.length > 0">
+            <thead>
+              <tr><th>Datum</th><th>Kanal</th><th>Betrag</th><th></th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let e of adSpendList">
+                <td>{{ e.date }}</td>
+                <td>{{ e.channel }}</td>
+                <td>{{ formatPrice(e.amount) }}</td>
+                <td>
+                  <button class="founder__link founder__link--danger" (click)="deleteAdSpend(e)">Löschen</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p *ngIf="!adSpendLoading && adSpendList.length === 0" class="founder__empty">
+            Noch keine Werbeausgaben erfasst.
+          </p>
+        </div>
+      </div>
+
+    </ng-container>
   </div>
 </section>

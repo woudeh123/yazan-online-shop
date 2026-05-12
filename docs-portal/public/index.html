@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Yazan Shop — API Docs</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23111'/%3E%3Ctext x='50' y='66' font-size='56' text-anchor='middle' fill='%23fff' font-family='Arial' font-weight='700'%3EY%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css" />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --fg: #111;
+        --muted: #555;
+        --card: #fff;
+        --border: #eaeaea;
+        --accent: #111;
+      }
+      html.dark {
+        --bg: #0c0c0c;
+        --fg: #f5f5f5;
+        --muted: #b5b5b5;
+        --card: #161616;
+        --border: #262626;
+        --accent: #fff;
+      }
+      html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      header.shop-header {
+        position: sticky; top: 0; z-index: 50;
+        padding: 14px 24px;
+        background: var(--card);
+        border-bottom: 1px solid var(--border);
+        display: flex; align-items: center; gap: 16px;
+        flex-wrap: wrap;
+      }
+      header.shop-header h1 { font-size: 1rem; margin: 0; font-weight: 600; letter-spacing: 0.2px; }
+      header.shop-header .env-pill {
+        font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;
+        border: 1px solid var(--border); color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;
+      }
+      header.shop-header nav { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+      header.shop-header a, header.shop-header button {
+        font-size: 0.85rem; color: var(--fg); background: transparent;
+        border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px;
+        cursor: pointer; text-decoration: none;
+      }
+      header.shop-header a:hover, header.shop-header button:hover { border-color: var(--accent); }
+      .auth-strip {
+        padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--border);
+        display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+      }
+      .auth-strip input {
+        flex: 1 1 320px;
+        min-width: 0;
+        padding: 8px 10px;
+        border: 1px solid var(--border); border-radius: 6px;
+        background: var(--bg); color: var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.8rem;
+      }
+      .auth-strip button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--accent); color: var(--bg); cursor: pointer; font-weight: 600; }
+      .auth-strip button.secondary { background: transparent; color: var(--fg); font-weight: 500; }
+      .auth-strip .hint { font-size: 0.75rem; color: var(--muted); }
+      .auth-strip .ok { color: #2a8a3a; font-weight: 600; }
+      .auth-strip .err { color: #c63030; font-weight: 600; }
+      #swagger-ui { background: var(--bg); }
+      html.dark .swagger-ui,
+      html.dark .swagger-ui .info .title,
+      html.dark .swagger-ui .opblock-tag,
+      html.dark .swagger-ui .opblock .opblock-summary-operation-id,
+      html.dark .swagger-ui .opblock .opblock-summary-path,
+      html.dark .swagger-ui .opblock .opblock-summary-description,
+      html.dark .swagger-ui table thead tr th,
+      html.dark .swagger-ui table tbody tr td,
+      html.dark .swagger-ui .parameter__name,
+      html.dark .swagger-ui .parameter__type,
+      html.dark .swagger-ui .response-col_status,
+      html.dark .swagger-ui .model,
+      html.dark .swagger-ui .model-title,
+      html.dark .swagger-ui label,
+      html.dark .swagger-ui .markdown p,
+      html.dark .swagger-ui .markdown li,
+      html.dark .swagger-ui .renderedMarkdown p,
+      html.dark .swagger-ui .info .description,
+      html.dark .swagger-ui section.models h4 { color: var(--fg) !important; }
+      html.dark .swagger-ui .scheme-container,
+      html.dark .swagger-ui section.models,
+      html.dark .swagger-ui .opblock,
+      html.dark .swagger-ui .opblock .opblock-section-header { background: var(--card) !important; box-shadow: none; }
+      html.dark .swagger-ui .opblock .opblock-section-header { border-color: var(--border); }
+      html.dark .swagger-ui .topbar { display: none; }
+      .swagger-ui .topbar { display: none; }
+    </style>
+  </head>
+  <body>
+    <header class="shop-header">
+      <h1>Yazan Shop API</h1>
+      <span class="env-pill" id="env-pill">…</span>
+      <nav>
+        <a href="/openapi.json" target="_blank" rel="noreferrer">openapi.json</a>
+        <a href="/openapi.yaml" target="_blank" rel="noreferrer">openapi.yaml</a>
+        <a href="https://github.com/" target="_blank" rel="noreferrer">repo</a>
+        <button id="theme-toggle" type="button" aria-label="Toggle theme">🌓</button>
+      </nav>
+    </header>
+
+    <div class="auth-strip">
+      <input
+        id="token-input"
+        type="password"
+        autocomplete="off"
+        placeholder="Paste your Cognito ID token (idToken) here to test authenticated endpoints…"
+      />
+      <button id="token-apply" type="button">Authorize</button>
+      <button id="token-clear" type="button" class="secondary">Clear</button>
+      <span class="hint" id="token-status">
+        ID token is sent as <code>Authorization: Bearer &lt;token&gt;</code>. Stored in <code>sessionStorage</code> only; never persisted.
+        <a href="#how-to-get-a-token" id="howto-link">How to get a token →</a>
+      </span>
+    </div>
+
+    <div id="swagger-ui"></div>
+
+    <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+    <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-standalone-preset.js"></script>
+
+    <script>
+      // ---------------------------------------------------------------
+      // Theme — system preference + persisted choice
+      // ---------------------------------------------------------------
+      (function () {
+        var key = "yazan.docs.theme";
+        var stored = localStorage.getItem(key);
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (stored === "dark" || (stored === null && prefersDark)) {
+          document.documentElement.classList.add("dark");
+        }
+        document.getElementById("theme-toggle").addEventListener("click", function () {
+          var d = document.documentElement.classList.toggle("dark");
+          localStorage.setItem(key, d ? "dark" : "light");
+        });
+      })();
+
+      // ---------------------------------------------------------------
+      // Env pill — derived from hostname (swagger-dev.* / swagger.*)
+      // ---------------------------------------------------------------
+      (function () {
+        var host = window.location.hostname || "local";
+        var env = "local";
+        if (host.indexOf("swagger-dev") === 0) env = "dev";
+        else if (host.indexOf("swagger") === 0) env = "prod";
+        document.getElementById("env-pill").textContent = env;
+      })();
+
+      // ---------------------------------------------------------------
+      // Cognito ID token helper
+      //   - Stored in sessionStorage (never localStorage).
+      //   - Injected via Swagger UI's `preauthorizeApiKey` for the
+      //     `bearerAuth` securityScheme.
+      // ---------------------------------------------------------------
+      var SESSION_KEY = "yazan.docs.idToken";
+
+      function applyToken(token, ui) {
+        var status = document.getElementById("token-status");
+        if (!token) {
+          ui.preauthorizeApiKey("bearerAuth", "");
+          sessionStorage.removeItem(SESSION_KEY);
+          status.innerHTML = "Authorize cleared.";
+          return;
+        }
+        ui.preauthorizeApiKey("bearerAuth", token);
+        sessionStorage.setItem(SESSION_KEY, token);
+        status.innerHTML = "<span class='ok'>Authorized.</span> Token applied to all requests.";
+      }
+
+      window.onload = function () {
+        var ui = SwaggerUIBundle({
+          url: "/openapi.json",
+          dom_id: "#swagger-ui",
+          deepLinking: true,
+          docExpansion: "list",
+          defaultModelsExpandDepth: 1,
+          defaultModelExpandDepth: 2,
+          tagsSorter: "alpha",
+          operationsSorter: "alpha",
+          presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+          plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+          layout: "StandaloneLayout",
+          persistAuthorization: false,
+          requestInterceptor: function (request) {
+            // Don't let Swagger UI nullify our Bearer header if the user also
+            // pasted credentials in the legacy "Authorize" dialog.
+            var existing = sessionStorage.getItem(SESSION_KEY);
+            if (existing && !request.headers.Authorization) {
+              request.headers.Authorization = "Bearer " + existing;
+            }
+            return request;
+          },
+          onComplete: function () {
+            var existing = sessionStorage.getItem(SESSION_KEY);
+            if (existing) {
+              applyToken(existing, ui);
+            }
+          },
+        });
+
+        document.getElementById("token-apply").addEventListener("click", function () {
+          var raw = document.getElementById("token-input").value.trim();
+          if (!raw) return;
+          // Tolerate paste of "Bearer xxx" or full Authorization header.
+          var token = raw.replace(/^Bearer\s+/i, "").replace(/^Authorization:\s*/i, "").replace(/^Bearer\s+/i, "");
+          applyToken(token, ui);
+        });
+
+        document.getElementById("token-clear").addEventListener("click", function () {
+          document.getElementById("token-input").value = "";
+          applyToken("", ui);
+        });
+
+        document.getElementById("howto-link").addEventListener("click", function (e) {
+          e.preventDefault();
+          alert(
+            "To get a Cognito ID token:\n\n" +
+              "1. Sign in to the storefront (https://shop.<domain>/auth).\n" +
+              "2. Open DevTools → Application → Storage.\n" +
+              "3. Find a key starting with `CognitoIdentityServiceProvider.` and ending\n" +
+              "   in `.idToken` and copy the value.\n\n" +
+              "Or run amazon-cognito-identity-js locally:\n" +
+              "  cognitoUser.authenticateUser(authDetails, {\n" +
+              "    onSuccess: s => console.log(s.getIdToken().getJwtToken())\n" +
+              "  });"
+          );
+        });
+      };
+    </script>
+  </body>
+</html>

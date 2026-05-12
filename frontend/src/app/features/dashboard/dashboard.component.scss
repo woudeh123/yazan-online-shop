@@ -1,97 +1,453 @@
-.dashboard {
+// Founder Dashboard — dark, minimal, decision-focused.
+// Status colors are applied via [data-status] on cards / dots / bars
+// so the same palette is reused everywhere (green/yellow/red/neutral).
+
+$bg: #0d1117;
+$bg-card: #161b22;
+$bg-card-2: #1c2230;
+$border: #262d3a;
+$text: #e6edf3;
+$text-dim: #8b96a8;
+$text-mute: #5f6c80;
+
+$green: #2ea043;
+$green-soft: rgba(46, 160, 67, 0.18);
+$yellow: #d29922;
+$yellow-soft: rgba(210, 153, 34, 0.18);
+$red: #f85149;
+$red-soft: rgba(248, 81, 73, 0.18);
+$blue: #58a6ff;
+
+.founder {
+  background: $bg;
+  color: $text;
+  min-height: 100vh;
+  padding: 1.25rem 0 4rem;
+
   &__inner {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 2rem 1.5rem 4rem;
+    padding: 0 1.25rem;
   }
 
   &__head {
     display: flex;
     justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+
+    h1 {
+      font-size: 1.6rem;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  &__sub {
+    color: $text-mute;
+    font-size: 0.8rem;
+    margin: 0.25rem 0 0;
+  }
+
+  &__refresh {
+    background: $bg-card;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.15s;
+
+    &:hover:not(:disabled) { border-color: $blue; }
+    &:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+
+  &__error {
+    color: $red;
+    background: $red-soft;
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px;
+    margin: 0.5rem 0;
+    font-size: 0.88rem;
+  }
+
+  // ─── HERO ────────────────────────────────────────────────────────────────
+  &__hero {
+    background: linear-gradient(135deg, $bg-card 0%, $bg-card-2 100%);
+    border: 1px solid $border;
+    border-radius: 14px;
+    padding: 1.4rem 1.5rem;
+    margin-bottom: 1.5rem;
+    position: relative;
+    overflow: hidden;
+
+    &[data-status="green"]  { border-color: rgba(46, 160, 67, 0.4); }
+    &[data-status="yellow"] { border-color: rgba(210, 153, 34, 0.4); }
+    &[data-status="red"]    { border-color: rgba(248, 81, 73, 0.4); }
+  }
+
+  &__hero-head {
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-    margin-bottom: 2rem;
-    h1 { font-family: var(--font-display); font-size: 1.6rem; margin: 0; }
+    margin-bottom: 0.75rem;
   }
 
-  &__error { color: #b91c1c; }
+  &__hero-label {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    color: $text-dim;
+    font-weight: 600;
+  }
 
-  &__cards {
+  &__hero-numbers {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+
+    strong {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    span { color: $text-dim; font-size: 0.9rem; }
+  }
+
+  &__progress {
+    background: rgba(255, 255, 255, 0.06);
+    height: 10px;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  &__progress-bar {
+    height: 100%;
+    background: $blue;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+
+    &[data-status="green"]  { background: $green; }
+    &[data-status="yellow"] { background: $yellow; }
+    &[data-status="red"]    { background: $red; }
+  }
+
+  &__hero-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.6rem;
+    font-size: 0.85rem;
+    color: $text-dim;
+  }
+
+  &__hero-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+
+    label { font-size: 0.8rem; color: $text-dim; }
+    input {
+      background: $bg;
+      border: 1px solid $border;
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      color: $text;
+      font-size: 1rem;
+      max-width: 200px;
+
+      &:focus { outline: none; border-color: $blue; }
+    }
+  }
+
+  &__hero-edit-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  // ─── ROW / KPI grid ─────────────────────────────────────────────────────
+  &__row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-    margin-bottom: 2.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+
+    &--split {
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
   }
 
-  &__top {
-    background: #fff;
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
-    padding: 1.25rem 1.5rem;
+  // ─── Panels (sections) ──────────────────────────────────────────────────
+  &__panel {
+    background: $bg-card;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
 
-    h2 { margin: 0 0 1rem; font-size: 1.05rem; }
+    h2 {
+      margin: 0 0 0.4rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    &--compact { padding-bottom: 0.8rem; }
   }
 
-  &__table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.92rem;
-
-    th, td {
-      text-align: left;
-      padding: 0.6rem 0.5rem;
-      border-bottom: 1px solid #eee;
-    }
-
-    th {
-      font-size: 0.7rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--color-text-muted, #888);
-    }
+  &__panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.4rem;
   }
 
   &__hint {
-    margin-top: 0.75rem;
+    color: $text-mute;
     font-size: 0.78rem;
-    color: var(--color-text-tertiary, #999);
+    margin: 0 0 0.7rem;
   }
+
+  &__empty {
+    color: $text-mute;
+    font-size: 0.85rem;
+    margin: 0.5rem 0;
+  }
+
+  &__adspend { margin-top: 1rem; }
+
+  &__adspend-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    align-items: end;
+    gap: 0.6rem;
+    margin: 0.6rem 0 0.8rem;
+
+    label {
+      display: block;
+      font-size: 0.72rem;
+      color: $text-dim;
+      margin-bottom: 0.25rem;
+    }
+
+    input, select {
+      background: $bg;
+      border: 1px solid $border;
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      color: $text;
+      font-size: 0.9rem;
+      width: 100%;
+
+      &:focus { outline: none; border-color: $blue; }
+    }
+  }
+
+  // ─── KPI cards ──────────────────────────────────────────────────────────
 }
 
 .kpi {
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 1.1rem 1.25rem;
+  background: $bg-card;
+  border: 1px solid $border;
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  transition: box-shadow 0.15s;
+  gap: 0.35rem;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.15s, border-color 0.15s;
 
-  &:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: transparent;
+  }
+
+  &[data-status="green"]::before  { background: $green; }
+  &[data-status="yellow"]::before { background: $yellow; }
+  &[data-status="red"]::before    { background: $red; }
+
+  &[data-status="green"]  .kpi__value { color: $green; }
+  &[data-status="yellow"] .kpi__value { color: $yellow; }
+  &[data-status="red"]    .kpi__value { color: $red; }
 
   &__label {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--color-text-muted, #888);
+    letter-spacing: 0.08em;
+    color: $text-dim;
     font-weight: 600;
   }
 
   &__value {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
+    font-size: 1.7rem;
     font-weight: 700;
-    color: var(--color-text);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 
-  &__sub {
-    font-size: 0.78rem;
-    color: var(--color-text-tertiary, #888);
+  &__hint {
+    font-size: 0.75rem;
+    color: $text-mute;
   }
 
-  &--accent {
-    background: linear-gradient(135deg, #111 0%, #1f2937 100%);
-
-    .kpi__label, .kpi__value, .kpi__sub { color: #fff !important; }
+  &__spark {
+    width: 100%;
+    height: 32px;
+    margin-top: 0.25rem;
+    color: currentColor;
+    opacity: 0.85;
   }
+}
+
+// ─── Mini-metric strip ────────────────────────────────────────────────────
+.founder__mini {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.6rem;
+
+  > div {
+    background: $bg-card-2;
+    border-radius: 8px;
+    padding: 0.6rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+
+    span { color: $text-dim; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    strong { font-size: 1.05rem; font-weight: 600; }
+
+    &[data-status="green"]  strong { color: $green; }
+    &[data-status="yellow"] strong { color: $yellow; }
+    &[data-status="red"]    strong { color: $red; }
+  }
+}
+
+// ─── Tables ───────────────────────────────────────────────────────────────
+.founder__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  margin-top: 0.25rem;
+
+  th, td {
+    text-align: left;
+    padding: 0.5rem 0.5rem;
+    border-bottom: 1px solid $border;
+  }
+  th {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: $text-mute;
+    font-weight: 600;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td strong { color: $green; }
+
+  &--sm {
+    font-size: 0.82rem;
+    th, td { padding: 0.4rem 0.4rem; }
+  }
+}
+
+// ─── Alerts list ──────────────────────────────────────────────────────────
+.founder__alerts, .founder__list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0;
+    font-size: 0.88rem;
+    border-bottom: 1px solid $border;
+
+    &:last-child { border-bottom: none; }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex: none;
+      background: $text-mute;
+    }
+    &[data-status="green"]  .dot { background: $green; }
+    &[data-status="yellow"] .dot { background: $yellow; }
+    &[data-status="red"]    .dot { background: $red; }
+  }
+}
+
+// ─── Pills / tags ─────────────────────────────────────────────────────────
+.founder__pill {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+
+  &--warn { background: $yellow-soft; color: $yellow; }
+}
+
+// ─── Buttons / links ─────────────────────────────────────────────────────
+.founder__btn {
+  background: $bg-card-2;
+  color: $text;
+  border: 1px solid $border;
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+
+  &:hover:not(:disabled) { border-color: $blue; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  &--primary {
+    background: $blue;
+    border-color: $blue;
+    color: #04111e;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+      background: lighten($blue, 6%);
+    }
+  }
+}
+
+.founder__link {
+  background: none;
+  border: none;
+  color: $blue;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 0;
+
+  &:hover { text-decoration: underline; }
+
+  &--danger { color: $red; }
+}
+
+// ─── Mobile ───────────────────────────────────────────────────────────────
+@media (max-width: 640px) {
+  .founder {
+    padding: 1rem 0 3rem;
+
+    &__inner { padding: 0 0.85rem; }
+    &__head h1 { font-size: 1.3rem; }
+    &__hero { padding: 1.1rem 1.1rem; }
+    &__hero-numbers strong { font-size: 1.6rem; }
+  }
+
+  .kpi__value { font-size: 1.4rem; }
 }

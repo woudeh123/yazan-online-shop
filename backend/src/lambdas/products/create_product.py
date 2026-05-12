@@ -26,6 +26,7 @@ def handler(event, context):
 
     name = str(body.get("name") or "").strip()[:MAX_NAME_LEN]
     price_raw = body.get("price")
+    cost_raw = body.get("cost")
     description = str(body.get("description") or "").strip()[:MAX_DESC_LEN]
     category = str(body.get("category") or "").strip()[:MAX_CATEGORY_LEN]
     stock_raw = body.get("stock", 0)
@@ -36,6 +37,15 @@ def handler(event, context):
         return error("price must be a valid number", 400)
     if price <= 0 or price > MAX_PRICE:
         return error(f"price must be between 0 and {MAX_PRICE}", 400)
+
+    cost = Decimal("0")
+    if cost_raw not in (None, ""):
+        try:
+            cost = Decimal(str(cost_raw))
+        except (InvalidOperation, TypeError):
+            return error("cost must be a valid number", 400)
+        if cost < 0 or cost > MAX_PRICE:
+            return error(f"cost must be between 0 and {MAX_PRICE}", 400)
 
     try:
         stock = int(stock_raw)
@@ -61,6 +71,7 @@ def handler(event, context):
         "id": str(uuid.uuid4()),
         "name": name,
         "price": Decimal(str(price)),
+        "cost": Decimal(str(cost)),
         "images": images,
         "description": description,
         "category": category,
@@ -73,6 +84,7 @@ def handler(event, context):
         table = get_products_table()
         table.put_item(Item=product)
         product["price"] = float(product["price"])
+        product["cost"] = float(product["cost"])
         return success(product, 201)
     except Exception as e:
         print(f"Error creating product: {e}")
