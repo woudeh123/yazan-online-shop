@@ -90,7 +90,7 @@ See [workflows.md](./workflows.md) for the state diagram.
 
 ## DynamoDB tables
 
-All tables: **PAY_PER_REQUEST**, `DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain`, **PITR enabled** (35-day point-in-time restore). Prod tables are also covered by a weekly AWS Backup plan with 90-day retention. Restore procedure: [operations/backup-recovery.md](../operations/backup-recovery.md). Detailed key design and access patterns are in [data-flow.md](./data-flow.md).
+All tables: **PAY_PER_REQUEST**, `DeletionPolicy: Retain`, `UpdateReplacePolicy: Retain`, **PITR enabled** (35-day point-in-time restore). Prod tables are also covered by a weekly AWS Backup plan with 90-day retention, deployed as a **separate stack** (`backend/template-backup.yaml` → `yazan-shop-backup-prod`) to keep backup-config failures from rolling back app deploys. Restore procedure: [operations/backup-recovery.md](../operations/backup-recovery.md). Detailed key design and access patterns are in [data-flow.md](./data-flow.md).
 
 | Logical name        | Physical name pattern                   | Keys                          | Indexes                |
 | ------------------- | --------------------------------------- | ----------------------------- | ---------------------- |
