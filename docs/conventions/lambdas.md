@@ -15,7 +15,8 @@ Read [backend.md](./backend.md) first. This file is the rubric for **adding** a 
    - **Smallest** SAM-managed policy (`DynamoDBReadPolicy` over `DynamoDBCrudPolicy` when possible).
    - Add the API event with the right path / method / authorizer.
 5. **Add tests** under `backend/tests/unit/test_<group>.py`.
-6. **Update the docs** — `docs/api/<group>.md` and `docs/features/FEATURES.md`.
+6. **Update the OpenAPI metadata** — add a `(METHOD, PATH)` entry in [`backend/scripts/operation_metadata.py`](../../backend/scripts/operation_metadata.py) with `summary`, `requestBody`, `responses`. Without it the Swagger portal shows a stub and CI warns. See [api/openapi.md](../api/openapi.md).
+7. **Update the prose docs** — `docs/api/<group>.md` and `docs/features/FEATURES.md`.
 
 ## When to make a new Lambda vs. extend an existing one
 

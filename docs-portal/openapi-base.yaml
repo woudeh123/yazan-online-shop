@@ -1,0 +1,517 @@
+# Base OpenAPI spec — hand-curated metadata.
+#
+# The generator (backend/scripts/generate_openapi.py) loads this file, walks
+# template.yaml to discover paths/methods/tags, and overlays operation-level
+# request/response schemas from backend/scripts/operation_metadata.py.
+#
+# Keep this file declarative: info, servers, security, shared components.
+# Per-operation detail lives in operation_metadata.py so the path list stays
+# auto-discovered.
+
+openapi: 3.1.0
+
+info:
+  title: Yazan Shop API
+  description: |
+    Serverless REST API for the OUDEH premium-laptop shop.
+    Backed by AWS API Gateway HTTP API + Lambda (Python 3.13, arm64) + DynamoDB.
+
+    **Authentication**: Cognito User Pool, JWT bearer (ID token).
+    See [authentication.md](/docs/api/authentication.md) for the token flow.
+
+    **Source of truth**: this spec is generated from `backend/template.yaml`
+    on every deploy. Hand edits to the published JSON/YAML will be overwritten.
+
+    For higher-level architecture see [docs/architecture/](/docs/architecture/)
+    and [docs/features/FLOWS.md](/docs/features/FLOWS.md).
+  version: 1.0.0
+  contact:
+    name: Yazan / Wael
+    email: wael.oudeh98@gmail.com
+  license:
+    name: MIT
+
+servers:
+  - url: https://shop.{domain}/api
+    description: Production (custom domain — placeholder, currently disabled)
+    variables:
+      domain:
+        default: example.com
+  - url: https://{apiId}.execute-api.eu-central-1.amazonaws.com/prod
+    description: Production API Gateway
+    variables:
+      apiId:
+        default: REPLACE_WITH_PROD_API_ID
+  - url: https://{apiId}.execute-api.eu-central-1.amazonaws.com/dev
+    description: Dev API Gateway
+    variables:
+      apiId:
+        default: REPLACE_WITH_DEV_API_ID
+  - url: http://127.0.0.1:3000
+    description: Local (sam local start-api)
+
+tags:
+  - name: Products
+    description: Catalog browsing + admin CRUD.
+  - name: Orders
+    description: Order creation, listing, feedback, customer notes.
+  - name: Payments
+    description: PayPal create/capture + webhook reconciliation.
+  - name: Coupons
+    description: Discount code validation + admin management.
+  - name: Reviews
+    description: Shop-wide testimonials (one per customer, overwriting on resubmit).
+  - name: Wishlist
+    description: Per-user product favourites.
+  - name: Newsletter
+    description: Public email signup with welcome coupon mint.
+  - name: Account
+    description: GDPR data export + account-level operations.
+  - name: Public
+    description: Anonymized social-proof endpoints.
+  - name: Admin
+    description: Admin-only endpoints (Cognito `admin` group required).
+  - name: Webhooks
+    description: External-system webhooks (currently PayPal).
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Cognito ID token. Sign in via the SPA (`/auth`) or with
+        `amazon-cognito-identity-js` and paste the resulting `idToken`.
+
+  parameters:
+    OrderIdPath:
+      name: orderId
+      in: path
+      required: true
+      description: Order UUID.
+      schema:
+        type: string
+        maxLength: 64
+    ProductIdPath:
+      name: id
+      in: path
+      required: true
+      description: Product UUID.
+      schema:
+        type: string
+        maxLength: 64
+    CouponCodePath:
+      name: code
+      in: path
+      required: true
+      description: Normalized coupon code (uppercase, ≤32 chars).
+      schema:
+        type: string
+        maxLength: 32
+    MonthPath:
+      name: month
+      in: path
+      required: true
+      description: Month identifier (YYYY-MM).
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}$'
+    DateChannelDatePath:
+      name: date
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}-\d{2}$'
+    DateChannelChannelPath:
+      name: channel
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_\-]{1,32}$'
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: Cognito sub of the user.
+      schema:
+        type: string
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable error message (often localized to German).
+      example:
+        error: "customer.email must be a valid email"
+
+    Address:
+      type: object
+      required: [name, email, street, zip, city]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        street:
+          type: string
+          maxLength: 200
+        zip:
+          type: string
+          maxLength: 20
+        city:
+          type: string
+          maxLength: 120
+
+    Product:
+      type: object
+      required: [id, name, price, images, stock]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 200
+        price:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100000
+        cost:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100000
+        description:
+          type: string
+          maxLength: 5000
+        category:
+          type: string
+          maxLength: 60
+        stock:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        images:
+          type: array
+          items:
+            type: string
+            format: uri
+          maxItems: 15
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OrderItem:
+      type: object
+      required: [productId, name, price, quantity]
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+
+    OrderStatusHistoryEntry:
+      type: object
+      required: [status, timestamp]
+      properties:
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        timestamp:
+          type: string
+          format: date-time
+        note:
+          type: string
+        trackingNumber:
+          type: string
+        carrier:
+          type: string
+
+    OrderStatus:
+      type: string
+      description: |
+        Lifecycle: `pending → paid → shipped → delivered → returned`.
+        Off-paths: `cancelled`, `refunded`, `payment_failed`,
+        `needs_refund_out_of_stock`.
+      enum:
+        - pending
+        - paid
+        - shipped
+        - delivered
+        - returned
+        - cancelled
+        - refunded
+        - payment_failed
+        - needs_refund_out_of_stock
+
+    PaymentStatus:
+      type: string
+      enum: [pending, paid, completed, failed, refunded]
+
+    PaymentMethod:
+      type: string
+      enum: [paypal, bank_transfer]
+
+    Order:
+      type: object
+      required: [orderId, userId, items, total, paymentStatus, orderStatus, createdAt]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        customer:
+          $ref: '#/components/schemas/Address'
+        subtotal:
+          type: number
+        discount:
+          type: number
+        shipping:
+          type: number
+        total:
+          type: number
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        paymentStatus:
+          $ref: '#/components/schemas/PaymentStatus'
+        orderStatus:
+          $ref: '#/components/schemas/OrderStatus'
+        paypalOrderId:
+          type: string
+        paypalCaptureId:
+          type: string
+        trackingNumber:
+          type: string
+        carrier:
+          type: string
+        statusHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderStatusHistoryEntry'
+        customerNote:
+          type: string
+        customerNoteUpdatedAt:
+          type: string
+          format: date-time
+        refundedAmount:
+          type: number
+        refundedAt:
+          type: string
+          format: date-time
+        couponCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Coupon:
+      type: object
+      required: [code, type, value]
+      properties:
+        code:
+          type: string
+          maxLength: 32
+        type:
+          type: string
+          enum: [percent, fixed]
+        value:
+          type: number
+          exclusiveMinimum: 0
+        expiresAt:
+          type: string
+          format: date-time
+        maxUses:
+          type: integer
+          minimum: 1
+        usedCount:
+          type: integer
+          minimum: 0
+        source:
+          type: string
+        issuedTo:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+
+    FeedbackEntry:
+      type: object
+      required: [orderId, userId, rating]
+      properties:
+        orderId:
+          type: string
+        userId:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+
+    ShopReview:
+      type: object
+      required: [userId, rating]
+      properties:
+        userId:
+          type: string
+        userName:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    WishlistEntry:
+      type: object
+      required: [userId, productId]
+      properties:
+        userId:
+          type: string
+        productId:
+          type: string
+        addedAt:
+          type: string
+          format: date-time
+
+    AuditEntry:
+      type: object
+      properties:
+        logId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        actorUserId:
+          type: string
+        actorEmail:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+    AdSpendRow:
+      type: object
+      required: [date, channel, amount]
+      properties:
+        date:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        channel:
+          type: string
+        amount:
+          type: number
+          minimum: 0
+          maximum: 100000
+        updatedAt:
+          type: string
+          format: date-time
+
+    Goal:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+        profitGoal:
+          type: number
+          minimum: 0
+          maximum: 100000
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid JWT.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated but not admin (where admin is required).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: Validation failure (`shared.validation.ValidationError`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: State conflict (e.g. out of stock, duplicate code).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServerError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadGateway:
+      description: Upstream (PayPal) error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+security:
+  - bearerAuth: []

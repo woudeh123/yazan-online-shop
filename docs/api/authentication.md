@@ -1,5 +1,7 @@
 # Auth Endpoints
 
+> **Try the API**: the OpenAPI / Swagger portal lives at `https://swagger.<domain>` (prod) and `https://swagger-dev.<domain>` (dev). Paste a Cognito **ID token** into the "Authorize" strip at the top and every "Try it out" call gets `Authorization: Bearer <token>`. See [openapi.md](./openapi.md) for how the spec is generated.
+
 There are no custom auth Lambdas. All authentication happens against the Cognito User Pool client from the browser via `amazon-cognito-identity-js`. The backend only **consumes** the resulting JWTs via the API Gateway JWT authorizer.
 
 ## How clients authenticate

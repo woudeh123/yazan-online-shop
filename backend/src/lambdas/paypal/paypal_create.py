@@ -150,11 +150,14 @@ def handler(event, context):
         if not is_valid:
             return error(reason or "Coupon ungültig.", 400)
         discount = discount_for(coupon, subtotal)
+        # DynamoDB rejects floats — keep Decimals so this order can be
+        # persisted directly (paypal_create does not round-trip through
+        # Step Functions like create_order does).
         coupon_meta = {
             "code": coupon_code,
             "type": coupon.get("type"),
-            "value": float(coupon.get("value", 0) or 0),
-            "discount": float(discount),
+            "value": Decimal(str(coupon.get("value", 0) or 0)),
+            "discount": discount,
         }
 
     total = subtotal - discount + shipping

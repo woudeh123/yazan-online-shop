@@ -36,6 +36,8 @@ On `dev.shop.<domain>` (or the dev CloudFront URL):
 
 - [ ] Workflow output ApiUrl matches the SPA's `environment.prod.ts apiUrl`.
 - [ ] CloudFront invalidation completed (`/*`).
+- [ ] `https://swagger.<domain>` (prod) / `https://swagger-dev.<domain>` (dev) loads; the env pill in the header matches the stack.
+- [ ] **Spot-check the spec** — `/openapi.json` has the routes you expect and no `"stub"` warnings (the `deploy-docs` job log lists missing metadata).
 - [ ] Place a **€1 live test order** with a real PayPal account; refund immediately.
 - [ ] Check the customer + seller confirmation mails arrived.
 - [ ] Check the audit log row exists for the refund.

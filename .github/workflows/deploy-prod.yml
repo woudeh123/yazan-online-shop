@@ -43,6 +43,9 @@ jobs:
       frontend-bucket: ${{ steps.outputs.outputs.frontend-bucket }}
       cloudfront-id: ${{ steps.outputs.outputs.cloudfront-id }}
       cloudfront-domain: ${{ steps.outputs.outputs.cloudfront-domain }}
+      docs-bucket: ${{ steps.outputs.outputs.docs-bucket }}
+      docs-cloudfront-id: ${{ steps.outputs.outputs.docs-cloudfront-id }}
+      docs-portal-url: ${{ steps.outputs.outputs.docs-portal-url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -131,6 +134,10 @@ jobs:
               "DomainName=$DOMAIN_NAME"
               "HostedZoneId=$HOSTED_ZONE_ID"
               "CloudFrontCertArn=$CERT_ARN"
+              # Prod CloudFrontCertArn IS the apex `*.<domain>` cert, so we can
+              # reuse it for the docs portal (`swagger.<domain>` is one label
+              # deep). Dev needs a separate lookup — see deploy-dev.yml.
+              "DocsCertArn=$CERT_ARN"
             )
           fi
 
@@ -156,6 +163,9 @@ jobs:
           echo "frontend-bucket=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="FrontendBucketName") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "cloudfront-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDistributionId") | .OutputValue')" >> $GITHUB_OUTPUT
           echo "cloudfront-domain=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="CloudFrontDomainName") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "docs-bucket=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="DocsPortalBucketName") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "docs-cloudfront-id=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="DocsCloudFrontDistributionId") | .OutputValue')" >> $GITHUB_OUTPUT
+          echo "docs-portal-url=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="DocsPortalUrl") | .OutputValue')" >> $GITHUB_OUTPUT
 
   deploy-frontend:
     name: Deploy Frontend (Prod)
@@ -234,3 +244,56 @@ jobs:
           aws cloudfront create-invalidation \
             --distribution-id ${{ needs.deploy-backend.outputs.cloudfront-id }} \
             --paths "/*"
+
+  deploy-docs:
+    name: Deploy API Docs Portal (Prod)
+    runs-on: ubuntu-latest
+    needs: deploy-backend
+    if: needs.deploy-backend.outputs.docs-cloudfront-id != ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_PROD }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install doc-gen dependencies
+        run: pip install pyyaml openapi-spec-validator
+
+      - name: Generate OpenAPI spec
+        run: |
+          python backend/scripts/generate_openapi.py
+          echo "Generated:"
+          ls -la docs-portal/dist
+
+      - name: Upload spec + Swagger UI to S3
+        run: |
+          aws s3 cp docs-portal/public/index.html s3://${{ needs.deploy-backend.outputs.docs-bucket }}/index.html \
+            --cache-control "no-cache, no-store, must-revalidate" \
+            --content-type "text/html; charset=utf-8"
+          aws s3 cp docs-portal/public/404.html s3://${{ needs.deploy-backend.outputs.docs-bucket }}/404.html \
+            --cache-control "no-cache, no-store, must-revalidate" \
+            --content-type "text/html; charset=utf-8"
+          aws s3 cp docs-portal/dist/openapi.json s3://${{ needs.deploy-backend.outputs.docs-bucket }}/openapi.json \
+            --cache-control "no-cache, no-store, must-revalidate" \
+            --content-type "application/json; charset=utf-8"
+          aws s3 cp docs-portal/dist/openapi.yaml s3://${{ needs.deploy-backend.outputs.docs-bucket }}/openapi.yaml \
+            --cache-control "no-cache, no-store, must-revalidate" \
+            --content-type "application/yaml; charset=utf-8"
+
+      - name: Invalidate Docs CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ needs.deploy-backend.outputs.docs-cloudfront-id }} \
+            --paths "/*"
+
+      - name: Show docs URL
+        run: |
+          if [ -n "${{ needs.deploy-backend.outputs.docs-portal-url }}" ]; then
+            echo "::notice::Prod docs portal: ${{ needs.deploy-backend.outputs.docs-portal-url }}"
+          fi

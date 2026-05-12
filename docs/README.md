@@ -6,6 +6,7 @@ Read me before making architectural decisions; update me when you change them.
 
 ## Stack at a glance
 
+- **Live API docs** — `https://swagger.<domain>` (prod) / `https://swagger-dev.<domain>` (dev). Auto-generated from `backend/template.yaml` on every deploy. See [api/openapi.md](./api/openapi.md).
 - **Frontend** — Angular 17, TypeScript, SCSS, amazon-cognito-identity-js. Hosted on S3 + CloudFront.
 - **Backend** — Python 3.13 Lambdas (arm64), AWS SAM, single Lambda Layer for shared code.
 - **API** — API Gateway HTTP API with a Cognito JWT authorizer (default-on; public routes opt out).
