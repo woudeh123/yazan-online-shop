@@ -1,6 +1,6 @@
 # Backend Unit Tests
 
-Structure mirrors the lambda domains:
+Layout mirrors the Lambda domains:
 
 ```
 unit/
@@ -8,27 +8,42 @@ unit/
 ├── coupons/     # shared.coupons (pure) + coupons.validate_coupon handler
 ├── orders/      # orders.create_order, orders.list_orders
 ├── payments/    # paypal.paypal_create, paypal.paypal_capture
-├── products/    # admin-only guard on product CRUD
-├── workflow/    # Step Function handlers (validate_payment, update_inventory, create_order_record)
-└── utils/       # shared.validation, shared.response
+├── products/    # products.* — CRUD happy paths + admin gates
+├── utils/       # shared.response, shared.validation
+└── workflow/    # Step Functions workers
+                #   (validate_payment, update_inventory, create_order_record)
 ```
 
 ## How to run
 
 ```bash
 cd backend
-poetry run pytest tests/unit -q
+poetry run pytest tests/unit -q              # everything
+poetry run pytest -m "unit and not slow"     # fast subset
+poetry run pytest -m payments                # one domain
+poetry run pytest -m "auth or shared"        # boolean expressions
 ```
 
-The suite is fully offline. See [/docs/UNIT_TEST_RULES.md](../../../docs/UNIT_TEST_RULES.md).
+The suite is fully **offline** — no live AWS, no live PayPal.
 
 ## Conventions
 
-- One assertion concept per test.
-- Test names spell out the scenario: `test_<unit>_<scenario>_<expected>`.
-- DynamoDB → `moto` fixture `dynamodb_tables` from [conftest.py](../conftest.py).
-- Boto3 clients (`sfn`, `ses`) → `unittest.mock.patch` on the module attribute.
-- PayPal HTTP → `patch("<module>.requests")`; build fake `MagicMock` responses with `.json()` and `.raise_for_status()`.
-- Cognito → backend never calls Cognito directly. Use `make_event(user_id=..., groups=[...])` from [conftest.py](../conftest.py).
+- One concept per test. Test names spell out the scenario.
+- AAA structure with explicit `# Arrange` / `# Act` / `# Assert` markers.
+- Every test has a docstring explaining **why** it exists.
+- Every test has `@pytest.mark.unit` plus a domain marker (`auth`, `payments`, ...).
+- Mocking: prefer `mocker.patch(...)` from `pytest-mock` over
+  `unittest.mock.patch`. Shared mock builders live in
+  [`tests/helpers.py`](../helpers.py).
+- DynamoDB: use the moto `dynamodb_tables` fixture from
+  [`tests/conftest.py`](../conftest.py). For workers that read tables at
+  import time, set up the table inside `@mock_aws` then `importlib.reload`.
+- Boto3 clients (`sfn`, `ses`, S3) → patch the **module attribute**
+  (`paypal.paypal_capture.sfn`), never the global `boto3.client`.
+- PayPal HTTP → `mocker.patch("<module>.requests")`. Build fake
+  responses with `fake_paypal_*` helpers in `tests/helpers.py`.
+- Cognito → the backend never calls Cognito. Use
+  `make_event(user_id=..., groups=[...])` to forge the JWT claims that
+  API Gateway would inject.
 
-The legacy flat files (`test_shared.py`, `test_orders.py`, `test_products.py`) are kept for now; new tests go into the domain folders.
+Full rationale: [/docs/testing/UNIT_TESTING.md](../../../docs/testing/UNIT_TESTING.md).
