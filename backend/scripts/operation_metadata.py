@@ -1059,6 +1059,14 @@ OPERATIONS: dict[tuple[str, str], dict] = {
             "Only the fields present in the body are updated. Useful for "
             "single-field changes like `{status: \"done\"}` or appending images."
         ),
+        "parameters": [
+            {
+                "name": "itemId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
         "responses": {
             "200": {
                 "description": "Updated item.",
@@ -1079,6 +1087,14 @@ OPERATIONS: dict[tuple[str, str], dict] = {
             "Deletes the row in DynamoDB. Associated S3 images are NOT "
             "deleted (storage cost is negligible; manual sweep if needed)."
         ),
+        "parameters": [
+            {
+                "name": "itemId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
         "responses": {
             "200": {"description": "Deleted."},
             "403": {"$ref": "#/components/responses/Forbidden"},
