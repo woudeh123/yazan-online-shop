@@ -1,0 +1,60 @@
+name: Deploy Backup Stack (Prod)
+
+# One-time / rare-change deploy of the AWS Backup vault + plan + selection.
+# Kept separate from deploy-prod.yml so a backup-config failure cannot roll
+# back the application stack. See docs/operations/backup-recovery.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/template-backup.yaml'
+      - '.github/workflows/deploy-backup.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-backup:
+    name: Deploy Backup Stack (Prod)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify OIDC role variable is configured
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN_PROD }}" ]; then
+            echo "::error::Repository variable AWS_DEPLOY_ROLE_ARN_PROD is not set."
+            echo "::error::Deploy backend/template-iam.yaml (Environment=prod) first and copy the RoleArn to Settings → Variables → Actions."
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_PROD }}
+          aws-region: eu-central-1
+
+      - name: Deploy backup stack
+        run: |
+          aws cloudformation deploy \
+            --region eu-central-1 \
+            --stack-name yazan-shop-backup-prod \
+            --template-file backend/template-backup.yaml \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --parameter-overrides Environment=prod \
+            --no-fail-on-empty-changeset
+
+      - name: Show stack outputs
+        run: |
+          OUTPUTS=$(aws cloudformation describe-stacks \
+            --region eu-central-1 \
+            --stack-name yazan-shop-backup-prod \
+            --query 'Stacks[0].Outputs' --output json)
+          VAULT=$(echo "$OUTPUTS" | jq -r '.[] | select(.OutputKey=="BackupVaultName") | .OutputValue')
+          PLAN=$(echo  "$OUTPUTS" | jq -r '.[] | select(.OutputKey=="BackupPlanId")    | .OutputValue')
+          ROLE=$(echo  "$OUTPUTS" | jq -r '.[] | select(.OutputKey=="BackupRoleArn")   | .OutputValue')
+          echo "::notice::BackupVault : $VAULT"
+          echo "::notice::BackupPlan  : $PLAN"
+          echo "::notice::BackupRole  : $ROLE"
