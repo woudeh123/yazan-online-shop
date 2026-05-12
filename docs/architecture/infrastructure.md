@@ -104,6 +104,7 @@ All tables: **PAY_PER_REQUEST**, `DeletionPolicy: Retain`, `UpdateReplacePolicy:
 | WishlistTable       | `yazan-shop-wishlist-${env}`            | `userId` (HASH), `productId` (RANGE) | —             |
 | AdSpendTable        | `yazan-shop-ad-spend-${env}`            | `date` (HASH), `channel` (RANGE) | —                  |
 | GoalsTable          | `yazan-shop-goals-${env}`               | `month` (HASH, "YYYY-MM")     | —                      |
+| TodosTable          | `yazan-shop-todos-${env}`               | `userId` (HASH), `itemId` (RANGE) | —                  |
 
 ## S3
 

@@ -72,15 +72,18 @@
 
 .admin__badge {
   background: var(--color-primary);
-  color: white;
+  // `--color-on-primary` flips with the theme — white on dark primary in
+  // light mode, dark on light primary in dark mode. Hard-coded `white`
+  // was invisible against the near-white primary surface in dark mode.
+  color: var(--color-on-primary);
   font-size: 0.75rem;
   font-weight: 600;
   padding: 0.25rem 0.75rem;
   border-radius: 99px;
 
-  &--paid    { background: #16a34a; }
-  &--pending { background: #d97706; }
-  &--failed  { background: #b91c1c; }
+  &--paid    { background: #16a34a; color: #fff; }
+  &--pending { background: #d97706; color: #fff; }
+  &--failed  { background: #b91c1c; color: #fff; }
 }
 
 .admin__table-header {

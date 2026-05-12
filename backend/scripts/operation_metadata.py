@@ -1020,6 +1020,106 @@ OPERATIONS: dict[tuple[str, str], dict] = {
             "403": {"$ref": "#/components/responses/Forbidden"},
         },
     },
+    ("GET", "/admin/todos"): {
+        "summary": "List the caller's personal todo items (admin)",
+        "description": (
+            "Returns all items owned by the calling admin (`userId = sub`), "
+            "newest first. Used by the admin todo/reminder/goals page."
+        ),
+        "responses": {
+            "200": {
+                "description": "Items list.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
+    ("POST", "/admin/todos"): {
+        "summary": "Create a personal todo / reminder / goal / note (admin)",
+        "responses": {
+            "201": {
+                "description": "Created item.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
+    ("PATCH", "/admin/todos/{itemId}"): {
+        "summary": "Partial update of a todo item (admin)",
+        "description": (
+            "Only the fields present in the body are updated. Useful for "
+            "single-field changes like `{status: \"done\"}` or appending images."
+        ),
+        "parameters": [
+            {
+                "name": "itemId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Updated item.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+            "404": {"$ref": "#/components/responses/NotFound"},
+        },
+    },
+    ("DELETE", "/admin/todos/{itemId}"): {
+        "summary": "Delete a todo item (admin)",
+        "description": (
+            "Deletes the row in DynamoDB. Associated S3 images are NOT "
+            "deleted (storage cost is negligible; manual sweep if needed)."
+        ),
+        "parameters": [
+            {
+                "name": "itemId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {"description": "Deleted."},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
+    ("POST", "/admin/todos/upload-url"): {
+        "summary": "Pre-signed S3 POST for a todo image attachment (admin)",
+        "description": (
+            "Same pattern as `/products/upload-url` but keys are written "
+            "under `todos/<userId>/<uuid>/...` so personal notes don't mix "
+            "with the public product gallery."
+        ),
+        "responses": {
+            "200": {
+                "description": "Presigned POST.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
     ("GET", "/admin/inventory-dashboard"): {
         "summary": "Inventory analytics dashboard (admin)",
         "description": (

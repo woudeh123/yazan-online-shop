@@ -31,3 +31,8 @@ def get_ad_spend_table():
 def get_goals_table():
     table_name = os.environ["GOALS_TABLE"]
     return get_dynamodb().Table(table_name)
+
+
+def get_todos_table():
+    table_name = os.environ["TODOS_TABLE"]
+    return get_dynamodb().Table(table_name)
