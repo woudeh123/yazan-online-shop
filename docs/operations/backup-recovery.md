@@ -25,31 +25,38 @@ All 10 tables are covered:
 
 > **Why two stacks?** A backup-config failure must NOT roll back the app stack. They have completely different change cadences (app: daily; backup: maybe once a year), and isolating them is the standard pattern for shared-fate-free deploys.
 
-## Deploying the backup stack (one-time)
+## Deploying the backup stack
 
-The backup stack is deployed **manually, once**, and lives independently of the daily prod deploys.
+The backup stack is deployed independently of the daily prod deploys. Re-deploy is only needed when the schedule, retention, or selected tables change — not on every app release.
+
+### Option A — GitHub Actions (preferred)
+
+The [`Deploy Backup Stack (Prod)`](../../.github/workflows/deploy-backup.yml) workflow handles it:
+
+- **Auto-trigger**: any push to `main` that touches `backend/template-backup.yaml` or the workflow file itself.
+- **Manual re-run**: GitHub → Actions → `Deploy Backup Stack (Prod)` → `Run workflow`.
+
+It uses the existing OIDC role (`vars.AWS_DEPLOY_ROLE_ARN_PROD`), so no extra secrets needed.
+
+### Option B — Local CLI (fallback / first-time setup before OIDC was wired)
 
 ```bash
 cd backend
-sam deploy \
-  --template-file template-backup.yaml \
-  --stack-name yazan-shop-backup-prod \
+aws cloudformation deploy \
   --region eu-central-1 \
+  --stack-name yazan-shop-backup-prod \
+  --template-file template-backup.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
-  --no-confirm-changeset \
-  --s3-bucket yazan-shop \
-  --s3-prefix yazan-shop-backup-prod \
-  --parameter-overrides Environment=prod
+  --parameter-overrides Environment=prod \
+  --no-fail-on-empty-changeset
 ```
 
-Verify it succeeded:
+### Verify it succeeded
 
 ```bash
 aws backup list-backup-plans --query 'BackupPlansList[?BackupPlanName==`yazan-shop-weekly-prod`]'
 aws backup list-backup-selections --backup-plan-id <plan-id-from-above>
 ```
-
-Re-deploy is only needed when the schedule, retention, or selected tables change — not on every app release.
 
 ---
 
