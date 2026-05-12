@@ -1,14 +1,26 @@
 :host {
   display: block;
-  --bg: #f7f8fa;
-  --card: #fff;
-  --border: #e3e6eb;
-  --text: #1f2933;
-  --muted: #6b7382;
-  --accent: #2b6cb0;
-  --warn: #d97706;
-  --alert: #c53030;
-  --good: #2f855a;
+
+  // Alias the global theme tokens so the rest of the file uses local names.
+  // The globals flip via [data-theme='dark'] on <html>, so all of these
+  // update automatically when the user toggles the theme.
+  --bg: var(--color-bg);
+  --card: var(--color-surface-elevated);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --accent: var(--color-accent);
+  --warn: var(--color-warning);
+  --alert: var(--color-danger);
+  --good: var(--color-success);
+
+  --surface-soft: #f7fafc;
+  --table-hover: #edf2f7;
+}
+
+:host-context([data-theme='dark']) {
+  --surface-soft: var(--color-surface);
+  --table-hover: rgba(255, 255, 255, 0.05);
 }
 
 .todos {
@@ -31,19 +43,19 @@
 .todos__subtitle { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.85rem; }
 .todos__actions { display: flex; gap: 0.5rem; }
 .todos__error {
-  background: #fed7d7; color: #742a2a;
+  background: var(--color-danger-light); color: var(--color-danger);
   padding: 0.6rem 0.9rem; border-radius: 6px;
 }
 .muted { color: var(--muted); font-size: 0.85rem; }
 
 .btn {
   padding: 0.55rem 1rem; border-radius: 6px; border: 1px solid var(--border);
-  background: #fff; cursor: pointer; font-size: 0.9rem; font-weight: 500;
+  background: var(--card); color: var(--text); cursor: pointer; font-size: 0.9rem; font-weight: 500;
   display: inline-flex; align-items: center; gap: 0.4rem;
 }
-.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--color-on-primary); }
 .btn--primary:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn--ghost:hover { background: #f0f2f5; }
+.btn--ghost:hover { background: var(--table-hover); }
 
 /* ── Composer ─────────────────────────────────────────────────────────── */
 .composer {
@@ -55,15 +67,16 @@
 .composer__title {
   flex: 1; min-width: 280px;
   padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 6px;
-  font-size: 0.95rem;
+  font-size: 0.95rem; background: var(--card); color: var(--text);
 }
 .composer__select, .composer__date {
   padding: 0.55rem 0.6rem; border: 1px solid var(--border); border-radius: 6px;
-  background: #fff;
+  background: var(--card); color: var(--text);
 }
 .composer__desc, .composer__tags {
   width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--border);
   border-radius: 6px; font-family: inherit; font-size: 0.9rem;
+  background: var(--card); color: var(--text);
 }
 .composer__desc { resize: vertical; }
 .composer__images { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -85,15 +98,17 @@
 }
 .tab--active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 .tab__count {
-  background: #edf2f7; border-radius: 10px; padding: 0.1rem 0.55rem;
+  background: var(--color-surface); color: var(--muted);
+  border-radius: 10px; padding: 0.1rem 0.55rem;
   font-size: 0.75rem;
 }
-.tab--active .tab__count { background: var(--accent); color: #fff; }
+.tab--active .tab__count { background: var(--accent); color: var(--color-on-primary); }
 
 .filters { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
 .filters__search, .filters__select {
   padding: 0.5rem 0.75rem; border: 1px solid var(--border);
-  border-radius: 6px; font-size: 0.9rem; background: #fff;
+  border-radius: 6px; font-size: 0.9rem;
+  background: var(--card); color: var(--text);
 }
 .filters__search { flex: 1; min-width: 220px; }
 
@@ -111,7 +126,7 @@
 .item--type-goal     { border-left-color: var(--good); }
 .item--type-note     { border-left-color: #805ad5; }
 .item--done {
-  background: #f7fafc;
+  background: var(--surface-soft);
   .item__title { text-decoration: line-through; color: var(--muted); }
 }
 .item--archived { opacity: 0.6; }
@@ -129,7 +144,7 @@
 }
 .item__tags { margin-top: 0.3rem; display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .tag {
-  background: #edf2f7; color: var(--muted);
+  background: var(--color-surface); color: var(--muted);
   padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.7rem;
 }
 .item__images { margin-top: 0.4rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
@@ -141,7 +156,7 @@
   background: transparent; border: 0; cursor: pointer; padding: 0.35rem;
   border-radius: 4px; font-size: 1rem; display: inline-flex; align-items: center;
 }
-.iconbtn:hover { background: #edf2f7; }
+.iconbtn:hover { background: var(--table-hover); color: var(--text); }
 
 /* ── Badges ───────────────────────────────────────────────────────────── */
 .badge {
@@ -161,7 +176,7 @@
 /* ── Thumbnails ───────────────────────────────────────────────────────── */
 .thumb {
   position: relative; width: 64px; height: 64px; border-radius: 4px;
-  overflow: hidden; background: #f1f3f5; border: 1px solid var(--border);
+  overflow: hidden; background: var(--color-surface); border: 1px solid var(--border);
 }
 .thumb--sm { width: 48px; height: 48px; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
