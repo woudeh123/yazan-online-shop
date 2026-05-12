@@ -95,6 +95,7 @@ Concrete, file-referenced risks. Priority is **HIGH** (loses money / data integr
 ### 14. `update_inventory` deletes the row on stock=0
 
 - See HIGH #3. Even when there's no race, deletion makes legitimate analytics (deal-sold-out) impossible without a separate event log.
+- **Data-loss mitigation**: PITR is on for all tables — a wrong delete can be restored within 35 days via [docs/operations/backup-recovery.md](../operations/backup-recovery.md). Does **not** fix the analytics gap.
 
 ### 15. PayPal access-token requests aren't cached
 
