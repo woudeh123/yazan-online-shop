@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'backend/template-backup.yaml'
+      - 'backend/template-backup-iam.yaml'
       - '.github/workflows/deploy-backup.yml'
 
 permissions:
@@ -35,6 +36,24 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_PROD }}
           aws-region: eu-central-1
+
+      # Must run BEFORE the backup stack — the backup stack uses the deploy
+      # role's session and that session needs `backup:*` available before
+      # it can call backup:CreateBackupVault.
+      - name: Deploy backup IAM permissions (extends deploy role)
+        run: |
+          aws cloudformation deploy \
+            --region eu-central-1 \
+            --stack-name yazan-shop-backup-iam-prod \
+            --template-file backend/template-backup-iam.yaml \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset
+
+      # IAM is eventually-consistent. After PutRolePolicy completes, the new
+      # permissions may take a few seconds to be visible in STS sessions.
+      # A short wait avoids a flaky AccessDenied on the next step.
+      - name: Wait for IAM propagation
+        run: sleep 15
 
       - name: Deploy backup stack
         run: |
