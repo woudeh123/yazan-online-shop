@@ -82,6 +82,7 @@ Globals:
         AD_SPEND_TABLE: !Ref AdSpendTable
         GOALS_TABLE: !Ref GoalsTable
         TODOS_TABLE: !Ref TodosTable
+        TICKETS_TABLE: !Ref TicketsTable
         PRODUCT_IMAGES_BUCKET: !Ref ProductImagesBucket
         FRONTEND_DOMAIN: !Ref FrontendDomain
     Layers:
@@ -343,6 +344,39 @@ Resources:
       KeySchema:
         - AttributeName: month
           KeyType: HASH
+
+  # Customer support tickets. Composite PK (userId, ticketId) so a customer
+  # can list their own tickets via Query. The `ticketId-index` GSI lets the
+  # admin look up a single ticket without scanning all users — used by the
+  # admin operations dashboard. The full thread of replies lives nested
+  # under `messages[]` to keep one ticket = one read; we'll outgrow this
+  # at ~50+ replies per ticket but at small-shop scale it's the right call.
+  TicketsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub 'yazan-shop-tickets-${Environment}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: ticketId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: ticketId
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: ticketId-index
+          KeySchema:
+            - AttributeName: ticketId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
 
   # Per-admin personal assistant: tasks, reminders, goals, notes.
   # Composite PK (userId, itemId) lets us list one admin's items via Query
@@ -1315,6 +1349,68 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /admin/sales-dashboard
             Method: GET
+
+  # Customer support tickets — single dispatcher Lambda serves both the
+  # customer side (POST/GET /tickets, GET/POST /tickets/{id}/messages)
+  # and the admin operations side (/admin/tickets/...).
+  TicketsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-tickets-${Environment}'
+      Handler: tickets.handler
+      CodeUri: src/lambdas/tickets/
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TicketsTable
+      Events:
+        CustomerCreate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /tickets
+            Method: POST
+        CustomerList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /tickets
+            Method: GET
+        CustomerGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /tickets/{ticketId}
+            Method: GET
+        CustomerReply:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /tickets/{ticketId}/messages
+            Method: POST
+        AdminList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/tickets
+            Method: GET
+        AdminGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/tickets/{ticketId}
+            Method: GET
+        AdminReply:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/tickets/{ticketId}/messages
+            Method: POST
+        AdminUpdate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/tickets/{ticketId}
+            Method: PATCH
 
   # Admin personal assistant: tasks/reminders/goals/notes with optional
   # image attachments. Single Lambda dispatching on method+route to keep

@@ -96,6 +96,7 @@ Resources:
           - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-ad-spend-${Environment}'
           - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-goals-${Environment}'
           - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-todos-${Environment}'
+          - !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/yazan-shop-tickets-${Environment}'
 
 Outputs:
   BackupVaultName:

@@ -36,3 +36,8 @@ def get_goals_table():
 def get_todos_table():
     table_name = os.environ["TODOS_TABLE"]
     return get_dynamodb().Table(table_name)
+
+
+def get_tickets_table():
+    table_name = os.environ["TICKETS_TABLE"]
+    return get_dynamodb().Table(table_name)

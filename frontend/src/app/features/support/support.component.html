@@ -1,0 +1,120 @@
+<section class="support">
+  <header class="support__header">
+    <div>
+      <h1>Support</h1>
+      <p class="support__sub">Stelle eine Frage oder verfolge bestehende Anfragen.</p>
+    </div>
+    <button class="btn btn--primary" (click)="openComposer()">+ Neues Ticket</button>
+  </header>
+
+  <p *ngIf="error" class="support__error">{{ error }}</p>
+
+  <!-- ── Composer ──────────────────────────────────────────────────────── -->
+  <div *ngIf="composerOpen" class="composer">
+    <input
+      class="composer__subject"
+      placeholder="Worum geht es?"
+      maxlength="200"
+      [(ngModel)]="draft.subject" />
+
+    <div class="composer__row">
+      <select [(ngModel)]="draft.category" class="composer__select">
+        <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+      </select>
+      <select [(ngModel)]="draft.priority" class="composer__select">
+        <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+      </select>
+      <input
+        class="composer__order"
+        placeholder="Bestell-ID (optional)"
+        [(ngModel)]="draft.orderId" />
+    </div>
+
+    <textarea
+      class="composer__body"
+      rows="5"
+      maxlength="10000"
+      placeholder="Beschreibe dein Anliegen so genau wie möglich…"
+      [(ngModel)]="draft.message"></textarea>
+
+    <div class="composer__actions">
+      <button class="btn btn--ghost" (click)="cancelCompose()" [disabled]="sending">Abbrechen</button>
+      <button
+        class="btn btn--primary"
+        (click)="submit()"
+        [disabled]="sending || !draft.subject.trim() || !draft.message.trim()">
+        {{ sending ? 'Sende…' : 'Senden' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Inbox layout ───────────────────────────────────────────────────── -->
+  <div class="layout">
+    <aside class="ticket-list">
+      <p *ngIf="loading" class="muted">Lade…</p>
+      <p *ngIf="!loading && tickets.length === 0" class="muted">Noch keine Tickets.</p>
+
+      <button
+        *ngFor="let t of tickets"
+        class="ticket-card"
+        [class.ticket-card--active]="selected?.ticketId === t.ticketId"
+        (click)="open(t)">
+        <div class="ticket-card__row">
+          <span class="ticket-card__subject">{{ t.subject }}</span>
+          <span class="badge badge--{{ t.status }}">{{ statusLabel(t.status) }}</span>
+        </div>
+        <div class="ticket-card__meta">
+          <span>{{ t.category }}</span>
+          <span *ngIf="t.orderId">· Order {{ t.orderId.slice(0, 8) }}…</span>
+          <span>· {{ formatDate(t.lastMessageAt) }}</span>
+        </div>
+      </button>
+    </aside>
+
+    <section class="thread" *ngIf="selected; else emptyPane">
+      <header class="thread__header">
+        <h2>{{ selected.subject }}</h2>
+        <span class="badge badge--{{ selected.status }}">{{ statusLabel(selected.status) }}</span>
+      </header>
+      <p class="muted" *ngIf="selected.orderId">Bezug zu Bestellung: <code>{{ selected.orderId }}</code></p>
+
+      <div class="thread__messages">
+        <article
+          *ngFor="let m of selected.messages"
+          class="msg"
+          [class.msg--admin]="m.role === 'admin'"
+          [class.msg--mine]="m.role === 'customer'">
+          <div class="msg__head">
+            <span class="msg__role">{{ m.role === 'admin' ? 'Support-Team' : 'Du' }}</span>
+            <time>{{ formatDate(m.createdAt) }}</time>
+          </div>
+          <p class="msg__body">{{ m.body }}</p>
+        </article>
+      </div>
+
+      <div class="reply" *ngIf="!isThreadClosed(selected); else closed">
+        <textarea
+          class="reply__input"
+          rows="3"
+          maxlength="10000"
+          placeholder="Deine Antwort…"
+          [(ngModel)]="reply"></textarea>
+        <button
+          class="btn btn--primary"
+          [disabled]="replying || !reply.trim()"
+          (click)="sendReply()">
+          {{ replying ? 'Sende…' : 'Antwort senden' }}
+        </button>
+      </div>
+      <ng-template #closed>
+        <p class="muted">Dieses Ticket ist {{ statusLabel(selected.status).toLowerCase() }} — antworten ist deaktiviert.</p>
+      </ng-template>
+    </section>
+
+    <ng-template #emptyPane>
+      <section class="empty">
+        <p class="muted">Wähle links ein Ticket aus oder erstelle ein neues.</p>
+      </section>
+    </ng-template>
+  </div>
+</section>
