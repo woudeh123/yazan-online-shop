@@ -60,9 +60,18 @@
   padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 6px;
   background: var(--card); color: var(--text); font: inherit;
 }
+.composer__label { font-size: 0.8rem; font-weight: 500; color: var(--text); }
+.req { color: var(--color-danger); }
 .composer__row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.composer__order { flex: 1; min-width: 180px; }
+.composer__col {
+  display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem;
+}
+.composer__col--grow { flex: 1; min-width: 180px; }
+.composer__order { width: 100%; }
 .composer__body { resize: vertical; }
+.composer__hint {
+  margin: 0; font-size: 0.8rem; color: var(--muted); font-style: italic;
+}
 .composer__actions {
   display: flex; gap: 0.5rem; justify-content: flex-end;
 }

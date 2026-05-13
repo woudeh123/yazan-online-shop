@@ -11,6 +11,7 @@
 
   <!-- ── Composer ──────────────────────────────────────────────────────── -->
   <div *ngIf="composerOpen" class="composer">
+    <label class="composer__label">Betreff <span class="req">*</span></label>
     <input
       class="composer__subject"
       placeholder="Worum geht es?"
@@ -18,18 +19,28 @@
       [(ngModel)]="draft.subject" />
 
     <div class="composer__row">
-      <select [(ngModel)]="draft.category" class="composer__select">
-        <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
-      </select>
-      <select [(ngModel)]="draft.priority" class="composer__select">
-        <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
-      </select>
-      <input
-        class="composer__order"
-        placeholder="Bestell-ID (optional)"
-        [(ngModel)]="draft.orderId" />
+      <label class="composer__col">
+        <span>Kategorie</span>
+        <select [(ngModel)]="draft.category" class="composer__select">
+          <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+        </select>
+      </label>
+      <label class="composer__col">
+        <span>Priorität</span>
+        <select [(ngModel)]="draft.priority" class="composer__select">
+          <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+        </select>
+      </label>
+      <label class="composer__col composer__col--grow">
+        <span>Bestell-ID <em class="muted">(optional)</em></span>
+        <input
+          class="composer__order"
+          placeholder="z. B. ord_1a2b3c"
+          [(ngModel)]="draft.orderId" />
+      </label>
     </div>
 
+    <label class="composer__label">Nachricht <span class="req">*</span></label>
     <textarea
       class="composer__body"
       rows="5"
@@ -37,12 +48,16 @@
       placeholder="Beschreibe dein Anliegen so genau wie möglich…"
       [(ngModel)]="draft.message"></textarea>
 
+    <p class="composer__hint" *ngIf="!draft.subject.trim() || !draft.message.trim()">
+      Betreff und Nachricht sind Pflichtfelder.
+    </p>
+
     <div class="composer__actions">
       <button class="btn btn--ghost" (click)="cancelCompose()" [disabled]="sending">Abbrechen</button>
       <button
         class="btn btn--primary"
         (click)="submit()"
-        [disabled]="sending || !draft.subject.trim() || !draft.message.trim()">
+        [disabled]="sending">
         {{ sending ? 'Sende…' : 'Senden' }}
       </button>
     </div>

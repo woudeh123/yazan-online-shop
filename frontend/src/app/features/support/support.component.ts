@@ -84,7 +84,12 @@ export class SupportComponent implements OnInit {
     if (this.sending) return;
     const subject = this.draft.subject.trim();
     const message = this.draft.message.trim();
-    if (!subject || !message) return;
+    if (!subject || !message) {
+      // Make the silent validation visible — earlier UX swallowed it and the
+      // submit button just greyed out with no explanation.
+      this.error = 'Bitte fülle Betreff und Nachricht aus.';
+      return;
+    }
     this.sending = true;
     this.error = '';
     try {
@@ -100,11 +105,26 @@ export class SupportComponent implements OnInit {
       this.tickets.unshift(created);
       this.composerOpen = false;
       this.selected = created;
-    } catch {
-      this.error = 'Konnte nicht abgeschickt werden. Bitte später erneut versuchen.';
+    } catch (e: unknown) {
+      this.error = this.extractError(e, 'Konnte nicht abgeschickt werden.');
     } finally {
       this.sending = false;
     }
+  }
+
+  /**
+   * Pull the user-facing message out of an HttpErrorResponse. The backend
+   * returns `{error: "..."}` on 4xx — we surface that verbatim so the user
+   * sees "ticket limit reached" instead of a generic "couldn't submit".
+   */
+  private extractError(e: unknown, fallback: string): string {
+    const err = e as { status?: number; error?: { error?: string; message?: string } };
+    const apiMsg = err?.error?.error || err?.error?.message;
+    if (apiMsg) return apiMsg;
+    if (err?.status === 401) return 'Bitte melde dich neu an.';
+    if (err?.status === 403) return 'Keine Berechtigung. Eingeloggt?';
+    if (err?.status === 429) return 'Zu viele Tickets. Antworte in einem bestehenden Thread.';
+    return fallback;
   }
 
   open(ticket: Ticket): void {
@@ -125,8 +145,8 @@ export class SupportComponent implements OnInit {
         t.ticketId === updated.ticketId ? updated : t,
       );
       this.reply = '';
-    } catch {
-      this.error = 'Antwort konnte nicht gesendet werden.';
+    } catch (e: unknown) {
+      this.error = this.extractError(e, 'Antwort konnte nicht gesendet werden.');
     } finally {
       this.replying = false;
     }
