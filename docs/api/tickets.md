@@ -1,6 +1,8 @@
 # Tickets / Support API
 
-Customer-facing ticketing + admin operations dashboard. Backed by a single Lambda (`lambdas/tickets/tickets.py`) and one DynamoDB table (`TicketsTable`).
+Customer support tickets + internal admin tickets. Single Lambda
+(`lambdas/tickets/tickets.py`) dispatches all routes; one DynamoDB table
+(`TicketsTable`) backs both ticket types.
 
 ## Data model
 
@@ -8,25 +10,34 @@ Customer-facing ticketing + admin operations dashboard. Backed by a single Lambd
 
 | Key                | Type          | Notes                                              |
 |--------------------|---------------|----------------------------------------------------|
-| `userId` (HASH)    | string        | Customer's Cognito sub. Owner of the ticket.       |
-| `ticketId` (RANGE) | string (uuid) | Per-customer thread id.                            |
+| `userId` (HASH)    | string        | Ticket owner — customer's Cognito sub for customer tickets, admin's sub for internal tickets. |
+| `ticketId` (RANGE) | string (uuid) | Per-owner thread id.                               |
 
-GSI **`ticketId-index`** — HASH on `ticketId`, ProjectionType=ALL — so admins can resolve any ticketId without scanning all users.
+GSI **`ticketId-index`** — HASH on `ticketId`, ProjectionType=ALL — so admins resolve any ticketId without scanning all users.
 
-Each item carries the full thread inline:
+Item shape:
 
 ```json
 {
   "userId": "...",
   "ticketId": "...",
+  "ticketType":    "customer_support" | "internal",
+  "createdByRole": "customer" | "admin",
   "subject": "...",
   "category": "general|payment|shipping|refund|product",
   "status":   "open|in_progress|waiting_customer|resolved|closed",
-  "priority": "low|med|high",
+  "priority": "low|med|high|urgent",
   "orderId":  "<optional>",
   "customerEmail": "...",
   "messages": [
-    { "messageId": "...", "role": "customer|admin", "authorEmail": "...", "body": "...", "createdAt": "..." }
+    {
+      "messageId": "...",
+      "role":      "customer|admin|system",
+      "authorEmail": "...",
+      "body":      "...",
+      "attachments": ["https://..."],
+      "createdAt": "..."
+    }
   ],
   "statusHistory": [
     { "status": "...", "byRole": "customer|admin|system", "byEmail": "...", "note": "...", "timestamp": "..." }
@@ -34,72 +45,124 @@ Each item carries the full thread inline:
   "createdAt": "...",
   "updatedAt": "...",
   "lastMessageAt": "...",
-  "lastMessageBy": "customer|admin"
+  "lastMessageBy": "customer|admin|system"
 }
 ```
 
-Inline messages let the whole ticket be read with a single `get_item`. Caps: 50 tickets/customer, 200 messages/thread — beyond that the API returns 429 / 409 and prompts the user to open a new ticket. Same pattern that `Orders` uses for `statusHistory[]` and `list_append`.
+### Key concepts
+
+- **`ticketType`**:
+  - `customer_support` — customer-facing. Visible to the customer on `/support`. Admin sees in the **Kunden-Support** tab.
+  - `internal` — admin scratchpad / handover note. Owner is the admin's userId so it never surfaces in any customer query. Admin sees in the **Intern** tab.
+- **System messages**: every status transition appends a `role: "system"` entry to `messages[]` (in addition to the canonical row in `statusHistory[]`). The chat UI renders these as centered "Status: …" pills. The history list is still the authoritative log for audits.
+- **`urgent`** priority is reserved for life-or-death (paid order is not arriving, mass refund needed). UI renders it solid red.
+- **Inline messages, inline history** — no separate `TicketMessages` / `Attachments` / `TicketStatusHistory` tables. Limits: 50 tickets per customer, 200 messages per thread. We outgrow this when admin volume gets serious — until then, single `get_item` reads.
 
 ## Customer routes
 
-All require a Cognito JWT. Per-ticket ownership is enforced by the `Key` including `userId = sub`.
+All require a Cognito JWT. Per-ticket ownership is enforced by the `Key` always including `userId = sub`.
 
 ### `POST /tickets`
-
-Create a ticket plus its first message. Body:
+Create a customer-support ticket plus its first message.
 
 ```json
 {
-  "subject":  "...",
-  "message":  "...",
-  "category": "general",
-  "priority": "med",
-  "orderId":  "optional"
+  "subject":     "...",
+  "message":     "...",
+  "category":    "general",
+  "priority":    "med",
+  "orderId":     "optional",
+  "attachments": ["https://<images-bucket>.s3.<region>.amazonaws.com/tickets/..."]
 }
 ```
 
-Status starts at `open`.
+Status starts at `open`. Admin gets an SES notification mail.
 
 ### `GET /tickets`
-
-List my tickets, sorted by `lastMessageAt` desc (chat-inbox style).
+List my tickets (newest activity first). `ticketType: internal` is filtered out — those belong to admins.
 
 ### `GET /tickets/{ticketId}`
-
 One of my tickets with the full thread.
 
 ### `POST /tickets/{ticketId}/messages`
+Append a reply. Body: `{ message, attachments? }`. A reply on a `waiting_customer` / `resolved` / `closed` ticket re-opens it.
 
-Append a reply. A reply to a `waiting_customer` ticket auto-transitions back to `open` so the admin queue surfaces it.
+### `POST /tickets/{ticketId}/messages/upload-url`
+Pre-signed S3 POST for an image attachment. Keys land under `tickets/<userId>/<uuid>/<filename>`. Validated content types: jpeg/png/webp/gif, max 10 MB.
+
+### `PATCH /tickets/{ticketId}`
+Close / reopen my own ticket. Body: `{ status: "closed" | "open" }`. Customers cannot set any other status (admin-only).
 
 ## Admin routes
 
 All require the Cognito `admin` group.
 
-### `GET /admin/tickets[?status=&priority=]`
+### `GET /admin/tickets[?status=&priority=&type=]`
+Full scan across owners. Query params trim payload server-side; UI also re-filters client-side. `type=internal` or `type=customer_support` is the most common filter and matches the top-level tabs on the operations dashboard.
 
-Full scan across customers. Server-side filters trim payload size; the UI also re-filters client-side. Sorted by `lastMessageAt` desc.
+### `POST /admin/tickets`
+Create either:
+- **Internal ticket** (`ticketType: internal`) — owned by the admin, invisible to customers. Useful for "follow up with supplier", "investigate refund delay" etc.
+- **On-behalf-of customer ticket** (`ticketType: customer_support`) — admin opens a ticket for a customer who reached out via phone/social. Requires `onBehalfOfUserId` (their Cognito sub) and `customerEmail`. The customer is notified by email.
 
 ### `GET /admin/tickets/{ticketId}`
-
-Resolve any ticket via the `ticketId-index` GSI, then re-read from the base table for a consistent view of `messages[]`.
+Resolve any ticket via `ticketId-index`, then re-read from base table for consistent `messages[]`.
 
 ### `POST /admin/tickets/{ticketId}/messages`
+Admin reply. Body: `{ message, attachments?, status? }`.
+- For customer-support tickets, default transition after reply is **`waiting_customer`**.
+- For internal tickets, status stays as-is unless `status` is explicit.
+- Customer gets an SES "Antwort" mail on customer-support replies; internal tickets never email anyone.
 
-Admin reply. **Default transition after reply is `waiting_customer`** — pass `status` in the body to override (e.g. `{ "message": "...", "status": "resolved" }` resolves in one call).
+### `POST /admin/tickets/{ticketId}/messages/upload-url`
+Pre-signed S3 POST for an admin attachment. Same constraints as the customer endpoint.
 
 ### `PATCH /admin/tickets/{ticketId}`
+Update `status` and/or `priority`. Customer-support tickets trigger an SES status mail to the customer; internal tickets stay silent. Status changes always append both a `statusHistory[]` entry and a system message to `messages[]`.
 
-Update `status` and/or `priority`. Optional `note` is appended to `statusHistory` whenever status changes.
+## Email notifications (via SES)
+
+Best-effort — failures log and continue, never block the API:
+
+| Event                                          | To             | Sent? |
+|------------------------------------------------|----------------|-------|
+| Customer creates `customer_support` ticket     | `SELLER_EMAIL` | always |
+| Admin replies to `customer_support` ticket     | customer       | when admin reply has a body |
+| Admin changes status on `customer_support` ticket | customer    | when status actually changes |
+| Admin creates `customer_support` on-behalf-of  | customer       | always |
+| Anything on `internal` tickets                 | nobody         | never |
 
 ## Frontend
 
-- Customer page: `/support` → [`features/support/support.component.ts`](../../frontend/src/app/features/support/support.component.ts). Inbox layout with the user's tickets on the left and the active thread on the right.
-- Admin page: `/admin/tickets` → [`features/admin-tickets/admin-tickets.component.ts`](../../frontend/src/app/features/admin-tickets/admin-tickets.component.ts). Status-tabbed inbox, inline status + priority picker, status-on-reply selector, status-history accordion.
+- **Customer page** `/support` → [`features/support/support.component.ts`](../../frontend/src/app/features/support/support.component.ts)
+  - Inbox-style layout, customer left / admin right, system events centered.
+  - Composer modal with required-field validation, image attachments, category, priority (incl. `urgent`).
+  - Close / Reopen via confirmation modal.
+  - Toast notifications, loading skeleton, empty state, polling refresh every 25 s.
 
-## Not implemented (intentionally)
+- **Admin operations dashboard** `/admin/tickets` → [`features/admin-tickets/admin-tickets.component.ts`](../../frontend/src/app/features/admin-tickets/admin-tickets.component.ts)
+  - Top-level **Kunden-Support / Intern** tabs separate the two ticket types.
+  - Status sub-tabs (Offen / In Bearbeitung / Wartet auf Kunden / Gelöst / Geschlossen) plus search across ID / subject / email / order.
+  - Sort: zuletzt aktualisiert, älteste, Priorität, neueste zuerst.
+  - Chat thread with same bubble layout as the customer page; system events centered.
+  - Inline status + priority pickers; destructive transitions (close/resolve/reopen) trigger a confirmation modal.
+  - Internal-ticket composer modal (admin creates new tickets directly from the dashboard).
+  - Reply composer with attachments + "Status nach Antwort"-Dropdown (resolve in one call).
+  - Unread indicator (red dot + bold subject) for customer-last-replied tickets.
+  - Polling refresh every 20 s while page is open; toast notifications for send / status changes.
 
-- **Email notifications** on new messages — admin currently sees them by visiting `/admin/tickets`. Tie into `shared/mail.py` when we want push.
-- **Attachments** — `body` is text-only. Reuse the products / todos pre-signed POST pattern when needed.
-- **Per-admin assignment** — there is one admin, so no assignee field. Add when there are multiple agents.
-- **Audit log** — admin mutations on tickets are not written to `AuditLogTable`. Hook in `shared/audit.py` if we ever need a separate trail beyond `statusHistory[]`.
+## Security
+
+- All routes behind the Cognito JWT authoriser (no public ticketing — spam control out of scope).
+- Customer routes always pin `userId = sub` in the `Key`, so a customer cannot read or write another customer's ticket.
+- Admin routes check the `admin` Cognito group before executing.
+- Attachment URLs are validated server-side: they must point at our own image bucket, otherwise the API rejects with 400. Stops an attacker from getting the UI to render arbitrary remote assets.
+- File uploads are limited by content-type whitelist (image only) and `content-length-range` (≤ 10 MB) baked into the presigned POST.
+- Internal tickets are owned by the admin's userId — a leaked admin-side request to `GET /tickets` would surface no internal data.
+
+## Not implemented (intentionally — sole-dev, single-admin shop)
+
+- **WebSocket real-time** — polling every 20–25 s is indistinguishable from "live" for one admin and adds zero infra cost. Switch when admin headcount > 1.
+- **Separate participants table** — there is at most one customer + one admin per thread; modelling participants would be dead weight.
+- **Message read receipts** — admin's "unread" badge is derived from `lastMessageBy === 'customer'`. A per-message read timestamp is in-scope when we add multi-agent.
+- **Audit log** — admin mutations are not duplicated into `AuditLogTable`; `statusHistory[]` is the source of truth. Hook into `shared/audit.py` if a separate trail becomes a compliance ask.

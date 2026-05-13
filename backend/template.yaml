@@ -1350,18 +1350,28 @@ Resources:
             Path: /admin/sales-dashboard
             Method: GET
 
-  # Customer support tickets — single dispatcher Lambda serves both the
-  # customer side (POST/GET /tickets, GET/POST /tickets/{id}/messages)
-  # and the admin operations side (/admin/tickets/...).
+  # Customer support tickets + internal admin tickets. Single dispatcher
+  # Lambda serves both. SES policy + S3 write so the Lambda can send
+  # notification mails and presign attachment uploads.
   TicketsFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub 'yazan-shop-tickets-${Environment}'
       Handler: tickets.handler
       CodeUri: src/lambdas/tickets/
+      Environment:
+        Variables:
+          SES_EMAIL_FROM: !Ref SESEmailFrom
+          SELLER_EMAIL: !Ref SellerEmail
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref TicketsTable
+        - S3WritePolicy:
+            BucketName: !Ref ProductImagesBucket
+        - Statement:
+            - Effect: Allow
+              Action: [ses:SendEmail, ses:SendRawEmail]
+              Resource: '*'
       Events:
         CustomerCreate:
           Type: HttpApi
@@ -1387,12 +1397,30 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /tickets/{ticketId}/messages
             Method: POST
+        CustomerUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /tickets/{ticketId}/messages/upload-url
+            Method: POST
+        CustomerStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /tickets/{ticketId}
+            Method: PATCH
         AdminList:
           Type: HttpApi
           Properties:
             ApiId: !Ref ShopApi
             Path: /admin/tickets
             Method: GET
+        AdminCreate:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/tickets
+            Method: POST
         AdminGet:
           Type: HttpApi
           Properties:
@@ -1404,6 +1432,12 @@ Resources:
           Properties:
             ApiId: !Ref ShopApi
             Path: /admin/tickets/{ticketId}/messages
+            Method: POST
+        AdminUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /admin/tickets/{ticketId}/messages/upload-url
             Method: POST
         AdminUpdate:
           Type: HttpApi

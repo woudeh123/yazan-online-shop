@@ -9,60 +9,32 @@
 
   <p *ngIf="error" class="support__error">{{ error }}</p>
 
-  <!-- ── Composer ──────────────────────────────────────────────────────── -->
-  <div *ngIf="composerOpen" class="composer">
-    <input
-      class="composer__subject"
-      placeholder="Worum geht es?"
-      maxlength="200"
-      [(ngModel)]="draft.subject" />
-
-    <div class="composer__row">
-      <select [(ngModel)]="draft.category" class="composer__select">
-        <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
-      </select>
-      <select [(ngModel)]="draft.priority" class="composer__select">
-        <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
-      </select>
-      <input
-        class="composer__order"
-        placeholder="Bestell-ID (optional)"
-        [(ngModel)]="draft.orderId" />
-    </div>
-
-    <textarea
-      class="composer__body"
-      rows="5"
-      maxlength="10000"
-      placeholder="Beschreibe dein Anliegen so genau wie möglich…"
-      [(ngModel)]="draft.message"></textarea>
-
-    <div class="composer__actions">
-      <button class="btn btn--ghost" (click)="cancelCompose()" [disabled]="sending">Abbrechen</button>
-      <button
-        class="btn btn--primary"
-        (click)="submit()"
-        [disabled]="sending || !draft.subject.trim() || !draft.message.trim()">
-        {{ sending ? 'Sende…' : 'Senden' }}
-      </button>
-    </div>
-  </div>
-
   <!-- ── Inbox layout ───────────────────────────────────────────────────── -->
   <div class="layout">
     <aside class="ticket-list">
-      <p *ngIf="loading" class="muted">Lade…</p>
-      <p *ngIf="!loading && tickets.length === 0" class="muted">Noch keine Tickets.</p>
+      <ng-container *ngIf="initialLoad">
+        <div *ngFor="let n of [1,2,3]" class="skeleton-card">
+          <div class="sk sk--w70"></div>
+          <div class="sk sk--w50"></div>
+        </div>
+      </ng-container>
+
+      <p *ngIf="!initialLoad && tickets.length === 0" class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true">💬</span>
+        <span>Noch keine Tickets. Eröffne dein erstes über "+ Neues Ticket".</span>
+      </p>
 
       <button
         *ngFor="let t of tickets"
         class="ticket-card"
         [class.ticket-card--active]="selected?.ticketId === t.ticketId"
+        [class.ticket-card--unread]="t.lastMessageBy === 'admin' && t.status !== 'closed'"
         (click)="open(t)">
         <div class="ticket-card__row">
-          <span class="ticket-card__subject">{{ t.subject }}</span>
-          <span class="badge badge--{{ t.status }}">{{ statusLabel(t.status) }}</span>
+          <span class="ticket-card__id">#{{ ticketIdShort(t.ticketId) }}</span>
+          <span class="badge badge--status-{{ t.status }}">{{ statusLabel(t.status) }}</span>
         </div>
+        <div class="ticket-card__subject">{{ t.subject }}</div>
         <div class="ticket-card__meta">
           <span>{{ t.category }}</span>
           <span *ngIf="t.orderId">· Order {{ t.orderId.slice(0, 8) }}…</span>
@@ -71,50 +43,201 @@
       </button>
     </aside>
 
-    <section class="thread" *ngIf="selected; else emptyPane">
-      <header class="thread__header">
-        <h2>{{ selected.subject }}</h2>
-        <span class="badge badge--{{ selected.status }}">{{ statusLabel(selected.status) }}</span>
-      </header>
-      <p class="muted" *ngIf="selected.orderId">Bezug zu Bestellung: <code>{{ selected.orderId }}</code></p>
-
-      <div class="thread__messages">
-        <article
-          *ngFor="let m of selected.messages"
-          class="msg"
-          [class.msg--admin]="m.role === 'admin'"
-          [class.msg--mine]="m.role === 'customer'">
-          <div class="msg__head">
-            <span class="msg__role">{{ m.role === 'admin' ? 'Support-Team' : 'Du' }}</span>
-            <time>{{ formatDate(m.createdAt) }}</time>
+    <section class="thread-pane" *ngIf="selected; else emptyPane">
+      <header class="thread-header">
+        <div>
+          <h2>{{ selected.subject }}</h2>
+          <div class="thread-header__meta">
+            <span class="ticket-id">#{{ ticketIdShort(selected.ticketId) }}</span>
+            <span>· {{ selected.category }}</span>
+            <span *ngIf="selected.orderId">· Order <code>{{ selected.orderId }}</code></span>
+            <span>· {{ formatDate(selected.createdAt) }}</span>
           </div>
-          <p class="msg__body">{{ m.body }}</p>
-        </article>
+        </div>
+        <div class="thread-header__actions">
+          <span class="badge badge--status-{{ selected.status }}">{{ statusLabel(selected.status) }}</span>
+          <button
+            *ngIf="selected.status !== 'closed'"
+            class="btn btn--ghost btn--sm"
+            (click)="closeTicket()">
+            Schließen
+          </button>
+          <button
+            *ngIf="selected.status === 'closed' || selected.status === 'resolved'"
+            class="btn btn--ghost btn--sm"
+            (click)="reopenTicket()">
+            Wieder öffnen
+          </button>
+        </div>
+      </header>
+
+      <div class="thread" #thread>
+        <ng-container *ngFor="let m of selected.messages">
+          <div *ngIf="m.role === 'system'" class="system-event">
+            <span>{{ m.body }} · {{ formatTime(m.createdAt) }}</span>
+          </div>
+
+          <!-- Customer (the logged-in user themselves): LEFT per UX brief -->
+          <article *ngIf="m.role === 'customer'" class="msg msg--customer">
+            <header class="msg__head">
+              <span class="msg__role-badge msg__role-badge--customer">Du</span>
+              <time class="msg__time">{{ formatTime(m.createdAt) }}</time>
+            </header>
+            <p class="msg__body" *ngIf="m.body">{{ m.body }}</p>
+            <div class="msg__attachments" *ngIf="m.attachments?.length">
+              <a *ngFor="let url of m.attachments" [href]="url" target="_blank" rel="noopener">
+                <img [src]="url" alt="" />
+              </a>
+            </div>
+          </article>
+
+          <!-- Admin / support: RIGHT per UX brief -->
+          <article *ngIf="m.role === 'admin'" class="msg msg--admin">
+            <header class="msg__head">
+              <span class="msg__role-badge msg__role-badge--admin">Support-Team</span>
+              <time class="msg__time">{{ formatTime(m.createdAt) }}</time>
+            </header>
+            <p class="msg__body" *ngIf="m.body">{{ m.body }}</p>
+            <div class="msg__attachments" *ngIf="m.attachments?.length">
+              <a *ngFor="let url of m.attachments" [href]="url" target="_blank" rel="noopener">
+                <img [src]="url" alt="" />
+              </a>
+            </div>
+          </article>
+        </ng-container>
       </div>
 
-      <div class="reply" *ngIf="!isThreadClosed(selected); else closed">
+      <div class="composer" *ngIf="!isThreadClosed(selected)">
+        <div *ngIf="replyAttachments.length" class="composer__attachments">
+          <div *ngFor="let url of replyAttachments" class="thumb">
+            <img [src]="url" alt="" />
+            <button class="thumb__rm" (click)="removeReplyAttachment(url)" title="Entfernen">×</button>
+          </div>
+        </div>
         <textarea
-          class="reply__input"
+          class="composer__input"
           rows="3"
           maxlength="10000"
           placeholder="Deine Antwort…"
           [(ngModel)]="reply"></textarea>
-        <button
-          class="btn btn--primary"
-          [disabled]="replying || !reply.trim()"
-          (click)="sendReply()">
-          {{ replying ? 'Sende…' : 'Antwort senden' }}
-        </button>
+        <div class="composer__bottom">
+          <label class="iconbtn" title="Bild anhängen">
+            📎
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              hidden
+              (change)="onReplyFile($event)" />
+          </label>
+          <span *ngIf="replyUploading" class="muted">Upload…</span>
+          <button
+            class="btn btn--primary"
+            [disabled]="replying || replyUploading || (!reply.trim() && replyAttachments.length === 0)"
+            (click)="sendReply()">
+            {{ replying ? 'Sende…' : 'Antwort senden' }}
+          </button>
+        </div>
       </div>
-      <ng-template #closed>
-        <p class="muted">Dieses Ticket ist {{ statusLabel(selected.status).toLowerCase() }} — antworten ist deaktiviert.</p>
-      </ng-template>
+      <p class="muted thread-pane__hint" *ngIf="isThreadClosed(selected)">
+        Dieses Ticket ist {{ statusLabel(selected.status).toLowerCase() }}.
+        Antworten ist deaktiviert — du kannst es oben wieder öffnen.
+      </p>
     </section>
 
     <ng-template #emptyPane>
-      <section class="empty">
+      <section class="empty-pane">
+        <span class="empty-state__icon" aria-hidden="true">💬</span>
         <p class="muted">Wähle links ein Ticket aus oder erstelle ein neues.</p>
       </section>
     </ng-template>
+  </div>
+
+  <!-- ── New-ticket modal ──────────────────────────────────────────────── -->
+  <div *ngIf="composerOpen" class="modal-backdrop" (click)="cancelCompose()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <h3>Neues Support-Ticket</h3>
+
+      <label class="form-label">
+        Betreff <span class="req">*</span>
+        <input class="form-input" maxlength="200" [(ngModel)]="draft.subject"
+               placeholder="Worum geht es?" />
+      </label>
+
+      <div class="form-row">
+        <label class="form-label form-label--grow">
+          Kategorie
+          <select class="form-input" [(ngModel)]="draft.category">
+            <option *ngFor="let c of categories" [value]="c">{{ c }}</option>
+          </select>
+        </label>
+        <label class="form-label form-label--grow">
+          Priorität
+          <select class="form-input" [(ngModel)]="draft.priority">
+            <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="form-label">
+        Bestell-ID <em class="muted">(optional)</em>
+        <input class="form-input" placeholder="z. B. ord_1a2b3c" [(ngModel)]="draft.orderId" />
+      </label>
+
+      <label class="form-label">
+        Nachricht <span class="req">*</span>
+        <textarea class="form-input" rows="5" maxlength="10000"
+                  placeholder="Beschreibe dein Anliegen…"
+                  [(ngModel)]="draft.message"></textarea>
+      </label>
+
+      <div *ngIf="draftAttachments.length" class="composer__attachments">
+        <div *ngFor="let url of draftAttachments" class="thumb">
+          <img [src]="url" alt="" />
+          <button class="thumb__rm" (click)="removeDraftAttachment(url)" title="Entfernen">×</button>
+        </div>
+      </div>
+
+      <div class="modal__actions">
+        <label class="iconbtn iconbtn--left" title="Bild anhängen">
+          📎 Bild anhängen
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            multiple
+            hidden
+            (change)="onComposerFile($event)" />
+        </label>
+        <span *ngIf="draftUploading" class="muted">Upload…</span>
+        <span class="modal__spacer"></span>
+        <button class="btn btn--ghost" (click)="cancelCompose()" [disabled]="sending">Abbrechen</button>
+        <button class="btn btn--primary" (click)="submit()" [disabled]="sending || draftUploading">
+          {{ sending ? 'Sende…' : 'Senden' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Confirm dialog ────────────────────────────────────────────────── -->
+  <div *ngIf="confirm" class="modal-backdrop" (click)="closeConfirm()">
+    <div class="modal modal--narrow" (click)="$event.stopPropagation()">
+      <h3>{{ confirm.title }}</h3>
+      <p>{{ confirm.message }}</p>
+      <div class="modal__actions">
+        <button class="btn btn--ghost" (click)="closeConfirm()" [disabled]="confirmBusy">Abbrechen</button>
+        <button
+          class="btn"
+          [class.btn--primary]="confirm.tone !== 'danger'"
+          [class.btn--danger]="confirm.tone === 'danger'"
+          (click)="runConfirm()" [disabled]="confirmBusy">
+          {{ confirmBusy ? 'Bitte warten…' : confirm.confirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toasts ────────────────────────────────────────────────────────── -->
+  <div class="toasts" role="status" aria-live="polite">
+    <div *ngFor="let t of toasts" class="toast toast--{{ t.tone }}">{{ t.message }}</div>
   </div>
 </section>
