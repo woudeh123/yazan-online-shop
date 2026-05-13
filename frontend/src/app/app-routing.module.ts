@@ -13,6 +13,8 @@ import { AccountComponent } from './features/account/account.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { AdminInventoryComponent } from './features/admin-inventory/admin-inventory.component';
 import { AdminTodosComponent } from './features/admin-todos/admin-todos.component';
+import { SupportComponent } from './features/support/support.component';
+import { AdminTicketsComponent } from './features/admin-tickets/admin-tickets.component';
 import { AdminGuard } from './admin.guard';
 import { AuthGuard } from './auth.guard';
 
@@ -32,6 +34,8 @@ const routes: Routes = [
   { path: 'admin/dashboard', component: DashboardComponent, canActivate: [AdminGuard] },
   { path: 'admin/inventory', component: AdminInventoryComponent, canActivate: [AdminGuard] },
   { path: 'admin/todos', component: AdminTodosComponent, canActivate: [AdminGuard] },
+  { path: 'admin/tickets', component: AdminTicketsComponent, canActivate: [AdminGuard] },
+  { path: 'support', component: SupportComponent, canActivate: [AuthGuard] },
   { path: 'orders', component: MyOrdersComponent, canActivate: [AuthGuard] },
   { path: 'wishlist', component: WishlistComponent, canActivate: [AuthGuard] },
   { path: 'konto', component: AccountComponent, canActivate: [AuthGuard] },

@@ -15,12 +15,12 @@ We have **two layers** of protection, deployed via **two separate stacks**.
 | **Point-In-Time Recovery (PITR)** | Restore any table to **any second** in the window | **35 days** | `yazan-shop-{dev,prod}` (per-table in `backend/template.yaml`) | ~$0.20 / GB-month per table |
 | **AWS Backup weekly snapshots** (prod only) | Restore to a **Sunday 03:00 UTC** snapshot | **90 days** | `yazan-shop-backup-prod` (`backend/template-backup.yaml`) | Cents per GB |
 
-All 11 tables are covered:
+All 12 tables are covered:
 
 `yazan-shop-products`, `yazan-shop-orders`, `yazan-shop-order-feedback`,
 `yazan-shop-reviews`, `yazan-shop-coupons`, `yazan-shop-newsletter`,
 `yazan-shop-audit`, `yazan-shop-wishlist`, `yazan-shop-ad-spend`,
-`yazan-shop-goals`, `yazan-shop-todos`.
+`yazan-shop-goals`, `yazan-shop-todos`, `yazan-shop-tickets`.
 
 > **Dev** only has PITR. The weekly snapshot stack is prod-only — no business reason to pay for long-term dev snapshots.
 

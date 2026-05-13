@@ -1,0 +1,151 @@
+<section class="ops">
+  <header class="ops__header">
+    <div>
+      <h1>Operations · Tickets</h1>
+      <p class="ops__sub">Alle Kunden-Anfragen an einem Ort.</p>
+    </div>
+    <button class="btn btn--ghost" (click)="load()" [disabled]="loading">Aktualisieren</button>
+  </header>
+
+  <p *ngIf="error" class="ops__error">{{ error }}</p>
+
+  <!-- ── Status tabs ────────────────────────────────────────────────────── -->
+  <div class="tabs">
+    <button
+      *ngFor="let s of statuses"
+      class="tab"
+      [class.tab--active]="statusFilter === s"
+      (click)="setStatusFilter(s)">
+      {{ statusLabel(s) }} <span class="tab__count">{{ counts(s) }}</span>
+    </button>
+    <button class="tab" [class.tab--active]="statusFilter === 'any'" (click)="setStatusFilter('any')">
+      Alle
+    </button>
+  </div>
+
+  <div class="filters">
+    <input
+      class="filters__search"
+      placeholder="Suche in Subject / E-Mail / Order-ID…"
+      [(ngModel)]="search" />
+    <select [(ngModel)]="priorityFilter" class="filters__select">
+      <option value="any">Alle Prioritäten</option>
+      <option *ngFor="let p of priorities" [value]="p">{{ p }}</option>
+    </select>
+  </div>
+
+  <!-- ── Inbox layout ───────────────────────────────────────────────────── -->
+  <div class="layout">
+    <aside class="ticket-list">
+      <p *ngIf="loading" class="muted">Lade…</p>
+      <p *ngIf="!loading && visible.length === 0" class="muted">Keine Tickets für diesen Filter.</p>
+
+      <button
+        *ngFor="let t of visible"
+        class="ticket-card"
+        [class.ticket-card--active]="selected?.ticketId === t.ticketId"
+        [class.ticket-card--unread]="t.lastMessageBy === 'customer' && t.status === 'open'"
+        (click)="open(t)">
+        <div class="ticket-card__row">
+          <span class="ticket-card__subject">{{ t.subject }}</span>
+          <span class="badge badge--{{ t.priority }}">{{ t.priority }}</span>
+        </div>
+        <div class="ticket-card__meta">
+          <span>{{ t.customerEmail }}</span>
+          <span>· {{ t.category }}</span>
+          <span *ngIf="t.orderId">· Order {{ t.orderId.slice(0, 8) }}…</span>
+        </div>
+        <div class="ticket-card__row">
+          <span class="badge badge--{{ t.status }}">{{ statusLabel(t.status) }}</span>
+          <span class="ticket-card__time">{{ formatDate(t.lastMessageAt) }}</span>
+        </div>
+      </button>
+    </aside>
+
+    <section class="thread" *ngIf="selected; else emptyPane">
+      <header class="thread__header">
+        <h2>{{ selected.subject }}</h2>
+        <div class="thread__actions">
+          <select
+            class="status-picker"
+            [ngModel]="selected.status"
+            (ngModelChange)="setStatus($event)"
+            [disabled]="savingStatus">
+            <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
+          </select>
+          <select
+            class="status-picker"
+            [ngModel]="selected.priority"
+            (ngModelChange)="setPriority($event)"
+            [disabled]="savingPriority">
+            <option *ngFor="let p of priorities" [value]="p">Priorität: {{ p }}</option>
+          </select>
+        </div>
+      </header>
+
+      <p class="muted">
+        Kunde: <strong>{{ selected.customerEmail || 'unbekannt' }}</strong>
+        <ng-container *ngIf="selected.orderId">
+          · Order <code>{{ selected.orderId }}</code>
+        </ng-container>
+        · Erstellt {{ formatDate(selected.createdAt) }}
+      </p>
+
+      <div class="thread__messages">
+        <article
+          *ngFor="let m of selected.messages"
+          class="msg"
+          [class.msg--admin]="m.role === 'admin'"
+          [class.msg--customer]="m.role === 'customer'">
+          <div class="msg__head">
+            <span class="msg__role">{{ m.role === 'admin' ? 'Du (Support)' : m.authorEmail || 'Kunde' }}</span>
+            <time>{{ formatDate(m.createdAt) }}</time>
+          </div>
+          <p class="msg__body">{{ m.body }}</p>
+        </article>
+      </div>
+
+      <div class="reply">
+        <textarea
+          class="reply__input"
+          rows="4"
+          maxlength="10000"
+          placeholder="Antwort an den Kunden…"
+          [(ngModel)]="reply"></textarea>
+        <div class="reply__bottom">
+          <label class="reply__status">
+            Status nach Antwort:
+            <select [(ngModel)]="newStatusOnReply">
+              <option value="">Auto (waiting_customer)</option>
+              <option *ngFor="let s of statuses" [value]="s">{{ statusLabel(s) }}</option>
+            </select>
+          </label>
+          <button
+            class="btn btn--primary"
+            [disabled]="replying || !reply.trim()"
+            (click)="sendReply()">
+            {{ replying ? 'Sende…' : 'Antwort senden' }}
+          </button>
+        </div>
+      </div>
+
+      <details class="history" *ngIf="selected.statusHistory?.length">
+        <summary>Status-Historie ({{ selected.statusHistory.length }})</summary>
+        <ul>
+          <li *ngFor="let h of selected.statusHistory">
+            <strong>{{ statusLabel(h.status) }}</strong> · {{ h.byRole }}
+            <span *ngIf="h.byEmail">({{ h.byEmail }})</span>
+            · {{ formatDate(h.timestamp) }}
+            <span *ngIf="h.note" class="muted">— {{ h.note }}</span>
+          </li>
+        </ul>
+      </details>
+    </section>
+
+    <ng-template #emptyPane>
+      <section class="empty">
+        <p class="muted">Wähle links ein Ticket aus.</p>
+      </section>
+    </ng-template>
+  </div>
+</section>

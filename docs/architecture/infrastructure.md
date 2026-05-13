@@ -105,6 +105,7 @@ All tables: **PAY_PER_REQUEST**, `DeletionPolicy: Retain`, `UpdateReplacePolicy:
 | AdSpendTable        | `yazan-shop-ad-spend-${env}`            | `date` (HASH), `channel` (RANGE) | —                  |
 | GoalsTable          | `yazan-shop-goals-${env}`               | `month` (HASH, "YYYY-MM")     | —                      |
 | TodosTable          | `yazan-shop-todos-${env}`               | `userId` (HASH), `itemId` (RANGE) | —                  |
+| TicketsTable        | `yazan-shop-tickets-${env}`             | `userId` (HASH), `ticketId` (RANGE) | GSI `ticketId-index` (HASH=ticketId, ProjectionType=ALL) |
 
 ## S3
 

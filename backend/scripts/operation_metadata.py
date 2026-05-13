@@ -747,6 +747,216 @@ OPERATIONS: dict[tuple[str, str], dict] = {
     },
 
     # =========================================================================
+    # TICKETS (customer-facing)
+    # =========================================================================
+    ("POST", "/tickets"): {
+        "summary": "Create a new support ticket (customer)",
+        "description": (
+            "Creates a ticket plus the first customer message in one shot. "
+            "Status starts at `open`. Body fields: `subject`, `message`, "
+            "optional `category` ∈ general/payment/shipping/refund/product, "
+            "optional `priority` ∈ low/med/high, optional `orderId`."
+        ),
+        "responses": {
+            "201": {
+                "description": "Created ticket with the first message.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "429": {"description": "Too many tickets — reply in an existing thread."},
+        },
+    },
+    ("GET", "/tickets"): {
+        "summary": "List my support tickets (customer)",
+        "responses": {
+            "200": {
+                "description": "Tickets owned by the caller, newest activity first.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+        },
+    },
+    ("GET", "/tickets/{ticketId}"): {
+        "summary": "Get one of my tickets with the full thread (customer)",
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Ticket plus the messages array.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "404": {"$ref": "#/components/responses/NotFound"},
+        },
+    },
+    ("POST", "/tickets/{ticketId}/messages"): {
+        "summary": "Reply to my ticket (customer)",
+        "description": (
+            "Appends a message. A reply on a `waiting_customer` ticket "
+            "transitions the status back to `open`."
+        ),
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Updated ticket.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "404": {"$ref": "#/components/responses/NotFound"},
+            "409": {"description": "Thread is full — open a new ticket."},
+        },
+    },
+
+    # =========================================================================
+    # TICKETS (admin operations)
+    # =========================================================================
+    ("GET", "/admin/tickets"): {
+        "summary": "List all support tickets (admin)",
+        "description": (
+            "Full scan. Optional query params `status` and `priority` "
+            "trim the payload server-side; the UI also re-filters client-side."
+        ),
+        "parameters": [
+            {
+                "name": "status",
+                "in": "query",
+                "required": False,
+                "schema": {
+                    "type": "string",
+                    "enum": ["open", "in_progress", "waiting_customer", "resolved", "closed"],
+                },
+            },
+            {
+                "name": "priority",
+                "in": "query",
+                "required": False,
+                "schema": {"type": "string", "enum": ["low", "med", "high"]},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Tickets across all customers, newest activity first.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
+    ("GET", "/admin/tickets/{ticketId}"): {
+        "summary": "Get any ticket with the full thread (admin)",
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Ticket plus the messages array.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "403": {"$ref": "#/components/responses/Forbidden"},
+            "404": {"$ref": "#/components/responses/NotFound"},
+        },
+    },
+    ("POST", "/admin/tickets/{ticketId}/messages"): {
+        "summary": "Reply to a customer ticket (admin)",
+        "description": (
+            "Default transition after reply is `waiting_customer`. Send "
+            "`status` in the body to override (e.g. resolve in the same call)."
+        ),
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Updated ticket.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+            "404": {"$ref": "#/components/responses/NotFound"},
+        },
+    },
+    ("PATCH", "/admin/tickets/{ticketId}"): {
+        "summary": "Update status / priority on a ticket (admin)",
+        "description": (
+            "Updates either or both of `status` and `priority`. Optional "
+            "`note` is appended to `statusHistory` when status changes."
+        ),
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Updated ticket.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+            "404": {"$ref": "#/components/responses/NotFound"},
+        },
+    },
+
+    # =========================================================================
     # NEWSLETTER
     # =========================================================================
     ("POST", "/newsletter/subscribe"): {
