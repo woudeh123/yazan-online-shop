@@ -811,8 +811,8 @@ OPERATIONS: dict[tuple[str, str], dict] = {
     ("POST", "/tickets/{ticketId}/messages"): {
         "summary": "Reply to my ticket (customer)",
         "description": (
-            "Appends a message. A reply on a `waiting_customer` ticket "
-            "transitions the status back to `open`."
+            "Appends a message. A reply on a `waiting_customer` / resolved / "
+            "closed ticket re-opens it so the admin queue surfaces it."
         ),
         "parameters": [
             {
@@ -835,6 +835,63 @@ OPERATIONS: dict[tuple[str, str], dict] = {
             "401": {"$ref": "#/components/responses/Unauthorized"},
             "404": {"$ref": "#/components/responses/NotFound"},
             "409": {"description": "Thread is full — open a new ticket."},
+        },
+    },
+    ("POST", "/tickets/{ticketId}/messages/upload-url"): {
+        "summary": "Pre-signed S3 POST for a ticket attachment (customer)",
+        "description": (
+            "Keys land under `tickets/<userId>/<uuid>/...` so two users "
+            "can't collide. ticketId in the path scopes the request semantically "
+            "but the key prefix already enforces isolation."
+        ),
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Presigned POST.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+        },
+    },
+    ("PATCH", "/tickets/{ticketId}"): {
+        "summary": "Close or reopen my ticket (customer)",
+        "description": (
+            "Customers can only set status to `closed` or `open`. Anything "
+            "else (priority, in_progress, etc.) is admin-only and 403's here."
+        ),
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string", "format": "uuid"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Updated ticket.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+            "404": {"$ref": "#/components/responses/NotFound"},
         },
     },
 
@@ -873,6 +930,51 @@ OPERATIONS: dict[tuple[str, str], dict] = {
                     },
                 },
             },
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
+    ("POST", "/admin/tickets"): {
+        "summary": "Create internal admin ticket or ticket on behalf of customer (admin)",
+        "description": (
+            "`ticketType: internal` → admin-only side-note ticket owned by "
+            "the admin's userId, invisible to customers. "
+            "`ticketType: customer_support` → ticket created on behalf of a "
+            "customer (requires `onBehalfOfUserId` + `customerEmail`); the "
+            "customer is notified by email."
+        ),
+        "responses": {
+            "201": {
+                "description": "Created ticket.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "403": {"$ref": "#/components/responses/Forbidden"},
+        },
+    },
+    ("POST", "/admin/tickets/{ticketId}/messages/upload-url"): {
+        "summary": "Pre-signed S3 POST for an admin reply attachment (admin)",
+        "parameters": [
+            {
+                "name": "ticketId",
+                "in": "path",
+                "required": True,
+                "schema": {"type": "string"},
+            },
+        ],
+        "responses": {
+            "200": {
+                "description": "Presigned POST.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
             "403": {"$ref": "#/components/responses/Forbidden"},
         },
     },
