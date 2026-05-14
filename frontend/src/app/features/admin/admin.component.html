@@ -280,62 +280,9 @@
       </div>
     </div>
 
-    <!-- Shop Reviews moderation -->
-    <div class="admin__table-card">
-      <div class="admin__table-header">
-        <h2>Shop-Bewertungen</h2>
-        <div class="admin__header-actions">
-          <span class="admin__badge">{{ shopReviews.length }}</span>
-          <button (click)="loadShopReviews()" class="admin__btn admin__btn--ghost admin__btn--small" [disabled]="shopReviewsLoading">
-            {{ shopReviewsLoading ? 'Lädt …' : 'Aktualisieren' }}
-          </button>
-        </div>
-      </div>
-
-      <p *ngIf="shopReviewsError" class="admin__error">{{ shopReviewsError }}</p>
-
-      <div *ngIf="!shopReviewsLoading && shopReviews.length === 0 && !shopReviewsError" class="admin__empty">
-        Noch keine Bewertungen abgegeben.
-      </div>
-
-      <div *ngIf="shopReviews.length > 0" class="admin__table-wrap">
-        <table class="admin__table">
-          <thead>
-            <tr>
-              <th>Datum</th>
-              <th>Kunde</th>
-              <th>Sterne</th>
-              <th>Kommentar</th>
-              <th>Aktion</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let r of shopReviews">
-              <td>
-                <small>{{ formatDate(r.updatedAt || r.createdAt) }}</small>
-              </td>
-              <td><strong>{{ r.userName || 'Kunde' }}</strong></td>
-              <td>
-                <span class="admin__review-stars">{{ formatStars(r.rating) }}</span>
-                <small>({{ r.rating }}/5)</small>
-              </td>
-              <td class="admin__review-comment">
-                <span *ngIf="r.comment">{{ r.comment }}</span>
-                <em *ngIf="!r.comment">– kein Kommentar –</em>
-              </td>
-              <td>
-                <button (click)="deleteShopReview(r.userId)"
-                        class="admin__btn admin__btn--small admin__btn--danger"
-                        [disabled]="reviewDeleting[r.userId]"
-                        title="Bewertung löschen">
-                  {{ reviewDeleting[r.userId] ? '…' : 'Löschen' }}
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <!-- Shop review moderation is no longer here — it lives inline on the
+         public review cards (admin sees a "Löschen" button directly on each
+         card). Kept in one place to avoid duplicated moderation UI. -->
 
     <!-- Coupon management -->
     <div class="admin__table-card">
