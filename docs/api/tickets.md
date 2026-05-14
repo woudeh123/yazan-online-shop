@@ -58,9 +58,24 @@ Item shape:
 - **`urgent`** priority is reserved for life-or-death (paid order is not arriving, mass refund needed). UI renders it solid red.
 - **Inline messages, inline history** — no separate `TicketMessages` / `Attachments` / `TicketStatusHistory` tables. Limits: 50 tickets per customer, 200 messages per thread. We outgrow this when admin volume gets serious — until then, single `get_item` reads.
 
+## Role separation
+
+The two portals never overlap — a clean split between *asking for support* and *managing support*:
+
+| | Customer (non-admin) | Admin |
+|---|---|---|
+| Frontend page | `/support` (`SupportComponent`) | `/admin/tickets` (`AdminTicketsComponent`) |
+| Frontend route guard | `CustomerGuard` — logged-in **and not admin**; admins are redirected to `/admin/tickets` | `AdminGuard` |
+| Nav link visibility | "Support" — `*ngIf="isLoggedIn && !isAdmin"` | "Tickets (Admin)" — `*ngIf="isAdmin"` |
+| Backend routes | `*/tickets/*` — **rejects admins with 403** | `*/admin/tickets/*` — requires `admin` group |
+
+An admin therefore cannot open a ticket "against himself": the customer routes 403 for admins at the API edge, the SPA hides the link, and the route guard bounces a hand-typed `/support` URL. Admins create tickets only via `POST /admin/tickets` (internal notes, or on-behalf-of a customer).
+
+> **Scaling to support agents/moderators later:** add a `support_agent` Cognito group, widen `AdminGuard` / `is_admin()` to accept it (or add an `is_support_staff()` helper), and the same route map applies — no structural change.
+
 ## Customer routes
 
-All require a Cognito JWT. Per-ticket ownership is enforced by the `Key` always including `userId = sub`.
+All require a Cognito JWT **and a non-admin caller** (admins get 403 — see Role separation above). Per-ticket ownership is enforced by the `Key` always including `userId = sub`.
 
 ### `POST /tickets`
 Create a customer-support ticket plus its first message.
@@ -134,7 +149,7 @@ Best-effort — failures log and continue, never block the API:
 
 ## Frontend
 
-- **Customer page** `/support` → [`features/support/support.component.ts`](../../frontend/src/app/features/support/support.component.ts)
+- **Customer page** `/support` → [`features/support/support.component.ts`](../../frontend/src/app/features/support/support.component.ts) — guarded by `CustomerGuard` (logged-in non-admins only).
   - Inbox-style layout, customer left / admin right, system events centered.
   - Composer modal with required-field validation, image attachments, category, priority (incl. `urgent`).
   - Close / Reopen via confirmation modal.
@@ -154,6 +169,7 @@ Best-effort — failures log and continue, never block the API:
 ## Security
 
 - All routes behind the Cognito JWT authoriser (no public ticketing — spam control out of scope).
+- **Role separation enforced on three layers** (defence-in-depth): nav-link `*ngIf`, route guards (`CustomerGuard` / `AdminGuard`), and the Lambda dispatcher. Customer `*/tickets/*` routes 403 for admins; admin `*/admin/tickets/*` routes 403 for non-admins. A hand-crafted request can't bypass the SPA.
 - Customer routes always pin `userId = sub` in the `Key`, so a customer cannot read or write another customer's ticket.
 - Admin routes check the `admin` Cognito group before executing.
 - Attachment URLs are validated server-side: they must point at our own image bucket, otherwise the API rejects with 400. Stops an attacker from getting the UI to render arbitrary remote assets.

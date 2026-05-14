@@ -42,7 +42,9 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6"/><path d="M9 15h6"/><path d="M9 7h6"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>
           <span>{{ 'nav.orders' | translate }}</span>
         </a>
-        <a *ngIf="auth.isLoggedIn" routerLink="/support" routerLinkActive="nav__link--active" class="nav__link" (click)="closeMobileMenu()">
+        <!-- Customer support portal — only for logged-in NON-admin customers.
+             Admins use "Tickets (Admin)" below; the two never overlap. -->
+        <a *ngIf="auth.isLoggedIn && !auth.isAdmin" routerLink="/support" routerLinkActive="nav__link--active" class="nav__link" (click)="closeMobileMenu()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>
           <span>Support</span>
         </a>
