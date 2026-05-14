@@ -65,10 +65,16 @@ ALLOWED_STATUSES = {"open", "in_progress", "waiting_customer", "resolved", "clos
 ALLOWED_PRIORITIES = {"low", "med", "high", "urgent"}
 ALLOWED_TYPES = {"customer_support", "internal"}
 
-# Statuses a customer is allowed to set themselves. Admin can set any.
-CUSTOMER_STATUS_TRANSITIONS = {
-    "closed": {"open"},          # customer can close their own ticket
-    "resolved": {"open"},         # … or reopen a resolved one
+# (current_status, new_status) pairs the customer is allowed to set
+# themselves. Admin can set any transition.
+CUSTOMER_TRANSITIONS: set[tuple[str, str]] = {
+    # Close from any active state.
+    ("open", "closed"),
+    ("in_progress", "closed"),
+    ("waiting_customer", "closed"),
+    # Reopen a closed or resolved ticket.
+    ("closed", "open"),
+    ("resolved", "open"),
 }
 
 MAX_SUBJECT = 200
@@ -289,6 +295,10 @@ def _customer_create(event) -> dict:
         item["orderId"] = order_id
 
     table.put_item(Item=item)
+    print(
+        f"[tickets] customer_create user={user_id} ticket={ticket_id} "
+        f"type=customer_support email={customer_email}"
+    )
     _notify_admin_of_new_ticket(item)
     return _json(item, 201)
 
@@ -382,15 +392,26 @@ def _admin_list(event) -> dict:
 
     resp = get_tickets_table().scan()
     items = resp.get("Items") or []
+    raw_count = len(items)
 
     if type_filter in ALLOWED_TYPES:
-        items = [t for t in items if t.get("ticketType", "customer_support") == type_filter]
+        # `or "customer_support"` (not `.get(..., default)`) so a ticket
+        # whose ticketType is missing OR empty/None — e.g. pre-redesign
+        # rows — still counts as a customer-support ticket.
+        items = [
+            t for t in items
+            if (t.get("ticketType") or "customer_support") == type_filter
+        ]
     if status_filter:
         items = [t for t in items if t.get("status") == status_filter]
     if priority_filter:
         items = [t for t in items if t.get("priority") == priority_filter]
 
     items.sort(key=lambda r: r.get("lastMessageAt") or r.get("createdAt", ""), reverse=True)
+    print(
+        f"[tickets] admin_list type={type_filter or '*'} status={status_filter or '*'} "
+        f"scan={raw_count} -> returned={len(items)}"
+    )
     return _json({"items": items})
 
 
@@ -660,12 +681,10 @@ def _apply_status_change(
     now = _now()
     current_status = (existing.get("status") or "").lower()
 
-    # Customer permission gate — only certain transitions are allowed.
+    # Customer permission gate — only the explicit (current → new) pairs in
+    # CUSTOMER_TRANSITIONS are allowed. Admin can make any transition.
     if by_role == "customer" and new_status and new_status != current_status:
-        allowed_from = CUSTOMER_STATUS_TRANSITIONS.get(new_status, set())
-        if current_status not in allowed_from and not (
-            new_status == "closed" and current_status in {"open", "in_progress", "waiting_customer"}
-        ):
+        if (current_status, new_status) not in CUSTOMER_TRANSITIONS:
             return error("status transition not allowed", 403)
 
     parts = ["updatedAt = :now"]
