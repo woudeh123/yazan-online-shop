@@ -129,13 +129,13 @@ export class AdminTicketsComponent implements OnInit, AfterViewChecked, OnDestro
 
   refresh(silent: boolean): void {
     this.refreshing = !silent;
-    const filters: { status?: TicketStatus; type?: TicketType } = {
-      type: this.typeTab,
-    };
-    if (this.statusFilter !== 'any' && this.statusFilter !== 'open') {
-      filters.status = this.statusFilter;
-    }
-    this.tickets$.adminList(filters).subscribe({
+    // Always fetch ALL tickets — no server-side `type` filter. The scan is
+    // cheap at this scale, and pulling everything keeps `this.tickets` a
+    // complete picture so the type tabs, status counts and the global
+    // unread badge are all computed client-side from one source of truth.
+    // (The earlier server-side type filter is what hid customer tickets
+    // from the admin when a row had no ticketType.)
+    this.tickets$.adminList({}).subscribe({
       next: (resp) => {
         const incoming = resp.items || [];
         this.tickets = incoming;
@@ -162,8 +162,21 @@ export class AdminTicketsComponent implements OnInit, AfterViewChecked, OnDestro
   }
 
   // ── Filtering / sorting ───────────────────────────────────────────────
+  /** Treat a missing/empty ticketType as customer_support — pre-redesign
+   * rows have no ticketType and must still show up in the customer tab. */
+  private typeOf(t: Ticket): TicketType {
+    return (t.ticketType as TicketType) || 'customer_support';
+  }
+
+  /** Tickets matching the current top-level type tab. Defence-in-depth: we
+   * filter client-side too, so even if the server returns mixed types the
+   * admin always sees the right bucket. */
+  private get typeScoped(): Ticket[] {
+    return this.tickets.filter((t) => this.typeOf(t) === this.typeTab);
+  }
+
   get visible(): Ticket[] {
-    let rows = this.tickets;
+    let rows = this.typeScoped;
     if (this.statusFilter !== 'any') {
       rows = rows.filter((t) => t.status === this.statusFilter);
     }
@@ -198,12 +211,14 @@ export class AdminTicketsComponent implements OnInit, AfterViewChecked, OnDestro
   }
 
   countByStatus(s: TicketStatus): number {
-    return this.tickets.filter((t) => t.status === s).length;
+    // Counts reflect the active type tab so the sub-tab numbers match the list.
+    return this.typeScoped.filter((t) => t.status === s).length;
   }
 
   unreadCount(): number {
     // From the admin's perspective, "unread" = customer wrote last AND
-    // ticket is still open / in waiting_customer / in_progress.
+    // ticket is still open / in waiting_customer / in_progress. Counted
+    // across BOTH ticket types so the header badge is a true global signal.
     return this.tickets.filter(
       (t) => t.lastMessageBy === 'customer' && t.status !== 'closed' && t.status !== 'resolved',
     ).length;
@@ -216,14 +231,13 @@ export class AdminTicketsComponent implements OnInit, AfterViewChecked, OnDestro
     this.statusFilter = 'open';
     this.selected = null;
     this.lastMessageCount = 0;
-    this.load();
+    // No refetch needed — `this.tickets` already holds every ticket; the
+    // type tabs and status sub-tabs are pure client-side views now.
   }
 
   setStatusFilter(s: StatusFilter): void {
+    // Pure client-side filter — `visible` recomputes from `this.tickets`.
     this.statusFilter = s;
-    // For server-side reload on `open` / `any`, hit the API; for the rest,
-    // the client-side filter is enough.
-    if (s === 'open' || s === 'any') this.load();
   }
 
   open(t: Ticket): void {
