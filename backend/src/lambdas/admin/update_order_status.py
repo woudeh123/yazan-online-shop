@@ -7,6 +7,7 @@ on every transition so the admin UI can show the timeline.
 
 import json
 import os
+import traceback
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -15,7 +16,6 @@ from boto3.dynamodb.conditions import Key
 from shared.audit import log as audit_log
 from shared.auth import get_user_email, get_user_id, is_admin
 from shared.dynamodb import get_dynamodb, get_orders_table
-from shared.invoice import build_invoice_pdf, invoice_number
 from shared.mail import (
     delivered_email_html,
     returned_email_html,
@@ -24,6 +24,12 @@ from shared.mail import (
     send_html_with_pdf,
 )
 from shared.response import error, parse_body, success
+
+# NOTE: `shared.invoice` pulls in `reportlab` (a heavy native dep that lives in
+# the Lambda Layer). It is imported LAZILY inside the `shipped` branch only —
+# importing it at module level meant a missing/stale layer broke EVERY status
+# update (paid, delivered, …) with an init-time ImportError, not just the one
+# path that actually needs a PDF.
 
 ALLOWED_STATUSES = {"pending", "paid", "shipped", "delivered", "returned", "cancelled"}
 MAX_NOTE_LEN = 500
@@ -67,7 +73,12 @@ def _send_status_mail(order: dict, status: str, tracking: str, carrier: str, not
             # the canonical "delivery moment" so the customer keeps the
             # invoice together with the tracking info. PDF generation failure
             # falls back to a regular HTML mail so the customer still hears.
+            # Lazy import: keeps the heavy `reportlab` dependency off the
+            # module-load path so the other status transitions never break
+            # if the layer is missing it.
             try:
+                from shared.invoice import build_invoice_pdf, invoice_number
+
                 pdf = build_invoice_pdf(order)
                 send_html_with_pdf(
                     to_email, subject, html_body,
@@ -118,66 +129,83 @@ def handler(event, context):
     if status == "shipped" and not tracking_number:
         return error("trackingNumber is required when status = shipped", 400)
 
-    order = _find_order_by_id(order_id)
-    if not order:
-        return error("Order not found", 404)
+    # ── Persist the status change ───────────────────────────────────────────
+    # Everything from the lookup through the DynamoDB write is wrapped so an
+    # unexpected failure surfaces a real message (and a CloudWatch traceback)
+    # instead of a bare, undebuggable 500.
+    try:
+        order = _find_order_by_id(order_id)
+        if not order:
+            return error("Order not found", 404)
 
-    now = datetime.now(timezone.utc).isoformat()
-    history_entry = {
-        "status": status,
-        "timestamp": now,
-        "note": note,
-    }
-    if tracking_number:
-        history_entry["trackingNumber"] = tracking_number
-    if carrier:
-        history_entry["carrier"] = carrier
-
-    update_parts = [
-        "orderStatus = :status",
-        "updatedAt = :now",
-        "statusHistory = list_append(if_not_exists(statusHistory, :empty), :entry)",
-    ]
-    expr_values = {
-        ":status": status,
-        ":now": now,
-        ":entry": [history_entry],
-        ":empty": [],
-    }
-    if tracking_number:
-        update_parts.append("trackingNumber = :tn")
-        expr_values[":tn"] = tracking_number
-    if carrier:
-        update_parts.append("carrier = :ca")
-        expr_values[":ca"] = carrier
-
-    orders_table = get_orders_table()
-    orders_table.update_item(
-        Key={"userId": order["userId"], "orderId": order_id},
-        UpdateExpression="SET " + ", ".join(update_parts),
-        ExpressionAttributeValues=expr_values,
-    )
-
-    audit_log(
-        actor_user_id=get_user_id(event) or "",
-        actor_email=get_user_email(event),
-        action="order.status_change",
-        target_type="order",
-        target_id=order_id,
-        details={
+        now = datetime.now(timezone.utc).isoformat()
+        history_entry = {
             "status": status,
-            "trackingNumber": tracking_number,
-            "carrier": carrier,
+            "timestamp": now,
             "note": note,
-        },
-    )
+        }
+        if tracking_number:
+            history_entry["trackingNumber"] = tracking_number
+        if carrier:
+            history_entry["carrier"] = carrier
+
+        update_parts = [
+            "orderStatus = :status",
+            "updatedAt = :now",
+            "statusHistory = list_append(if_not_exists(statusHistory, :empty), :entry)",
+        ]
+        expr_values = {
+            ":status": status,
+            ":now": now,
+            ":entry": [history_entry],
+            ":empty": [],
+        }
+        if tracking_number:
+            update_parts.append("trackingNumber = :tn")
+            expr_values[":tn"] = tracking_number
+        if carrier:
+            update_parts.append("carrier = :ca")
+            expr_values[":ca"] = carrier
+
+        orders_table = get_orders_table()
+        orders_table.update_item(
+            Key={"userId": order["userId"], "orderId": order_id},
+            UpdateExpression="SET " + ", ".join(update_parts),
+            ExpressionAttributeValues=expr_values,
+        )
+    except Exception as e:
+        traceback.print_exc()
+        return error(f"Failed to update order status: {e}", 500)
+
+    # Audit + mail are best-effort: the status change above already
+    # succeeded, so a failure here must not turn the whole call into a 500.
+    try:
+        audit_log(
+            actor_user_id=get_user_id(event) or "",
+            actor_email=get_user_email(event),
+            action="order.status_change",
+            target_type="order",
+            target_id=order_id,
+            details={
+                "status": status,
+                "trackingNumber": tracking_number,
+                "carrier": carrier,
+                "note": note,
+            },
+        )
+    except Exception as e:  # audit_log already swallows, but belt-and-braces
+        print(f"audit_log raised unexpectedly: {e}")
 
     mail_sent = False
     mail_error = None
     if status in {"shipped", "delivered", "returned"}:
-        mail_sent, mail_error = _send_status_mail(
-            order, status, tracking_number, carrier, note
-        )
+        try:
+            mail_sent, mail_error = _send_status_mail(
+                order, status, tracking_number, carrier, note
+            )
+        except Exception as e:
+            traceback.print_exc()
+            mail_error = str(e)
 
     return success(
         {

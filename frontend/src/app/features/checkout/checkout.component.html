@@ -36,6 +36,20 @@
     Eine Bestellbestätigung wurde an deine E-Mail-Adresse gesendet. Schau auch in deinen Spam-Ordner.
   </p>
 
+  <!-- Guest order → optional account claim. The account already exists
+       (auto-provisioned at checkout); "claiming" it = setting a password
+       via the standard forgot-password flow. -->
+  <div *ngIf="isGuestOrder" class="order-result__claim">
+    <strong>Bestellung verfolgen?</strong>
+    <p>
+      Wir haben für <strong>{{ confirmedEmail }}</strong> automatisch ein Konto angelegt.
+      Vergib ein Passwort, um deine Bestellungen &amp; den Support-Verlauf jederzeit einzusehen.
+    </p>
+    <button class="btn btn--ghost btn--full" (click)="goToLogin()">
+      Konto sichern (Passwort vergeben)
+    </button>
+  </div>
+
   <button class="btn btn--primary btn--full" (click)="goToProducts()">
     Weiter shoppen
   </button>
@@ -54,6 +68,19 @@
         <line x1="12" y1="16" x2="12.01" y2="16"/>
       </svg>
       <p>{{ orderError }}</p>
+    </div>
+
+    <!-- Email already belongs to a real account → ask to log in rather than
+         silently provisioning a guest account over it. -->
+    <div *ngIf="accountExists" class="checkout__error checkout__error--banner" role="alert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <p>
+        Für diese E-Mail existiert bereits ein Konto.
+        <a href="javascript:void(0)" (click)="goToLogin()"><strong>Bitte einloggen</strong></a>,
+        dann kannst du den Checkout abschließen.
+      </p>
     </div>
 
     <!-- Customer Info -->

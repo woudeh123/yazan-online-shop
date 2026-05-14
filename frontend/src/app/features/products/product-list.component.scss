@@ -2,7 +2,9 @@
 .filterbar {
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) 0;
+  // Tighter top padding (space-4 vs space-6) — content starts closer to the
+  // navbar so the landing page no longer reads as "empty space up top".
+  padding: var(--space-4) var(--space-6) 0;
   display: flex;
   flex-direction: column;
   gap: 12px;

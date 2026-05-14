@@ -65,8 +65,11 @@
   --font-display: 'DM Sans', 'Inter', sans-serif;
 
   // Layout
-  --max-width: 1200px;
-  --nav-height: 60px;
+  // Wider container + taller nav as part of the global up-scale (see the
+  // `html { font-size }` note below). The shop felt under-scaled / cramped;
+  // these give content more room to breathe and read as premium.
+  --max-width: 1280px;
+  --nav-height: 68px;
 }
 
 // Dark theme — toggled via [data-theme=dark] on the <html> element.
@@ -214,12 +217,22 @@
 html {
   height: 100%;
   scroll-behavior: smooth;
+  // GLOBAL UI SCALE: the whole design system is built on `rem` — every
+  // `--space-*` token, every component font-size and padding. Bumping the
+  // root font-size from the 16px default to 18px scales the *entire* system
+  // up by 1.125x in one proportional move: typography, spacing, cards,
+  // hero, paddings — all together, nothing "zoomed" in isolation. This is
+  // the lever that takes the shop from "feels 50%" to a premium ~80% scale
+  // without breaking responsive layouts (everything stays in proportion).
+  font-size: 18px;
 }
 
 body {
   height: 100%;
   font-family: var(--font-sans);
-  font-size: 15px;
+  // 1rem now = 18px (was a hard 15px). Body copy is noticeably larger and
+  // more readable; everything else already followed the rem-based scale.
+  font-size: 1rem;
   line-height: 1.6;
   color: var(--color-text);
   background-color: var(--color-bg);

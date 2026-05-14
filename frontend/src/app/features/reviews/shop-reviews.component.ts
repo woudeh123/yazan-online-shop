@@ -7,13 +7,21 @@ import {
 } from '../../core/services/review.service';
 import { AuthService } from '../../core/services/auth.service';
 
+/**
+ * Reviews are loaded as the admin shape when the viewer is an admin (so each
+ * card carries the `userId` needed to delete), and as the public shape
+ * otherwise. The template only ever reads the common fields plus the
+ * admin-only delete affordance.
+ */
+type DisplayReview = ShopReview & Partial<Pick<AdminShopReview, 'userId'>>;
+
 @Component({
   selector: 'app-shop-reviews',
   templateUrl: './shop-reviews.component.html',
   styleUrls: ['./shop-reviews.component.scss'],
 })
 export class ShopReviewsComponent implements OnInit {
-  reviews: ShopReview[] = [];
+  reviews: DisplayReview[] = [];
   loading = true;
   error = '';
 
@@ -26,6 +34,11 @@ export class ShopReviewsComponent implements OnInit {
   submitting = false;
   submitError = '';
   submitSuccess = '';
+
+  // Admin moderation — confirmation modal state.
+  pendingDelete: DisplayReview | null = null;
+  deleting = false;
+  deleteError = '';
 
   constructor(
     public auth: AuthService,
@@ -43,7 +56,12 @@ export class ShopReviewsComponent implements OnInit {
   loadAll(): void {
     this.loading = true;
     this.error = '';
-    this.reviewService.list().subscribe({
+    // Admins get the moderation list (includes userId); everyone else gets
+    // the public list. Same render path — the union type covers both.
+    const source$ = this.auth.isAdmin
+      ? this.reviewService.adminList()
+      : this.reviewService.list();
+    source$.subscribe({
       next: (rs) => {
         this.reviews = rs || [];
         this.loading = false;
@@ -111,6 +129,40 @@ export class ShopReviewsComponent implements OnInit {
       error: (err) => {
         this.submitting = false;
         this.submitError = err?.error?.error || 'Speichern fehlgeschlagen.';
+      },
+    });
+  }
+
+  // ── Admin moderation ────────────────────────────────────────────────────
+  askDelete(review: DisplayReview): void {
+    this.deleteError = '';
+    this.pendingDelete = review;
+  }
+
+  cancelDelete(): void {
+    if (this.deleting) return;
+    this.pendingDelete = null;
+  }
+
+  confirmDelete(): void {
+    if (!this.pendingDelete || this.deleting) return;
+    const userId = this.pendingDelete.userId;
+    if (!userId) {
+      this.deleteError = 'Diese Bewertung hat keine userId — nicht löschbar.';
+      return;
+    }
+    this.deleting = true;
+    this.deleteError = '';
+    this.reviewService.adminDelete(userId).subscribe({
+      next: () => {
+        this.deleting = false;
+        this.pendingDelete = null;
+        // Auto-refresh the list so the deleted card disappears immediately.
+        this.loadAll();
+      },
+      error: (err) => {
+        this.deleting = false;
+        this.deleteError = err?.error?.error || 'Löschen fehlgeschlagen.';
       },
     });
   }

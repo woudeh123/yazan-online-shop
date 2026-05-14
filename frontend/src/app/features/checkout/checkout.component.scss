@@ -523,6 +523,33 @@
     margin: 0 0 var(--space-6);
     line-height: 1.5;
   }
+
+  // Guest "secure your account" CTA — shown only after a guest order.
+  &__claim {
+    text-align: left;
+    padding: var(--space-5);
+    margin: 0 0 var(--space-6);
+    background: var(--color-accent-light);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+
+    strong { color: var(--color-text); }
+
+    p {
+      font-size: 0.9rem;
+      color: var(--color-muted);
+      line-height: 1.55;
+      margin: var(--space-2) 0 var(--space-4);
+    }
+
+    .btn--ghost {
+      background: var(--color-surface-elevated);
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+
+      &:hover { background: var(--color-surface); }
+    }
+  }
 }
 
 /* ──────── PayPal Buttons Container ──────── */
