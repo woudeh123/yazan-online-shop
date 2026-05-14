@@ -17,6 +17,51 @@ from __future__ import annotations
 OPERATIONS: dict[tuple[str, str], dict] = {
 
     # =========================================================================
+    # AUTH
+    # =========================================================================
+    ("POST", "/auth/guest-session"): {
+        "summary": "Start a passwordless guest checkout session (public)",
+        "description": (
+            "Provisions a real Cognito user from just an email so customers "
+            "can buy without a visible login/registration step. Returns a "
+            "token set the SPA adopts as its session — the rest of the "
+            "order / PayPal / email / ticket flow then runs on the normal "
+            "authenticated path. If the email already has an account, "
+            "responds 409 `{accountExists:true}` instead of hijacking it.\n\n"
+            "PUBLIC route (`Authorizer: NONE`) — only side effect is creating "
+            "a user with a random unknown password; rate-bounded by the API "
+            "stage throttle. Implementation: `lambdas/auth/guest_session.py`."
+        ),
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["email"],
+                        "properties": {
+                            "email": {"type": "string", "format": "email"},
+                            "name": {"type": "string", "maxLength": 80},
+                        },
+                    },
+                },
+            },
+        },
+        "responses": {
+            "201": {
+                "description": "Guest session created — token set returned.",
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "additionalProperties": True},
+                    },
+                },
+            },
+            "400": {"$ref": "#/components/responses/BadRequest"},
+            "409": {"description": "Email already has an account — log in instead."},
+        },
+    },
+
+    # =========================================================================
     # PRODUCTS
     # =========================================================================
     ("GET", "/products"): {

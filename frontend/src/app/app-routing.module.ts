@@ -24,7 +24,10 @@ const routes: Routes = [
   { path: 'products', component: ProductListComponent },
   { path: 'products/:id', component: ProductDetailComponent },
   { path: 'cart', component: CartComponent },
-  { path: 'checkout', component: CheckoutComponent, canActivate: [AuthGuard] },
+  // Guest checkout: no AuthGuard. A logged-out customer can reach checkout;
+  // the component provisions a passwordless account from their email on
+  // order placement (see CheckoutComponent + AuthService.startGuestSession).
+  { path: 'checkout', component: CheckoutComponent },
   { path: 'legal', component: LegalComponent },
   { path: 'impressum', component: LegalComponent, data: { page: 'impressum' } },
   { path: 'datenschutz', component: LegalComponent, data: { page: 'datenschutz' } },

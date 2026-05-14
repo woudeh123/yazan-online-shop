@@ -5,6 +5,7 @@ import { PaypalService } from '../../core/services/paypal.service';
 import { OrderService } from '../../core/services/order.service';
 import { CartService } from '../../core/services/cart.service';
 import { CouponService, ValidatedCoupon } from '../../core/services/coupon.service';
+import { AuthService, GuestAccountExistsError } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 
 declare var paypal: any;
@@ -52,6 +53,14 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   couponError = '';
   couponChecking = false;
 
+  // Guest-checkout state
+  // `isGuestOrder` → the order was placed via an auto-provisioned account,
+  // so the success screen offers a "secure your account" CTA.
+  // `accountExists` → the entered email already has a real account; we stop
+  // and ask the customer to log in instead of silently hijacking it.
+  isGuestOrder = false;
+  accountExists = false;
+
   constructor(
     private ngZone: NgZone,
     private router: Router,
@@ -59,7 +68,49 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     private orderService: OrderService,
     private cartService: CartService,
     private couponService: CouponService,
+    public auth: AuthService,
   ) {}
+
+  /**
+   * Guarantees there is an authenticated session before the first
+   * authenticated API call. Logged-in customers pass through untouched;
+   * guests get a passwordless account provisioned from their checkout
+   * email. The whole order/PayPal/email/ticket flow downstream then runs
+   * on the normal authenticated path with zero special-casing.
+   *
+   * Throws on failure — callers abort the order and surface the message.
+   */
+  private async ensureSession(): Promise<void> {
+    if (this.auth.isLoggedIn) return;
+    try {
+      await this.auth.startGuestSession(
+        this.customer.email.trim(),
+        this.customer.name.trim(),
+      );
+      this.isGuestOrder = true;
+    } catch (e) {
+      if (e instanceof GuestAccountExistsError) {
+        this.accountExists = true;
+        throw new Error('account-exists');
+      }
+      throw new Error('guest-session-failed');
+    }
+  }
+
+  private handleSessionError(e: unknown): void {
+    const msg = (e as Error)?.message;
+    if (msg === 'account-exists') {
+      // Dedicated panel in the template handles this — clear the generic banner.
+      this.orderError = '';
+    } else {
+      this.orderError =
+        'Checkout konnte nicht gestartet werden. Bitte versuche es erneut.';
+    }
+  }
+
+  goToLogin(): void {
+    this.router.navigate(['/auth']);
+  }
 
   goToProducts(): void {
     this.router.navigate(['/products']);
@@ -167,10 +218,20 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     }
   }
 
-  placeBankOrder(): void {
+  async placeBankOrder(): Promise<void> {
     if (!this.isFormValid || this.processing) return;
     this.processing = true;
     this.orderError = '';
+    this.accountExists = false;
+
+    // Guests get a passwordless account before the first authed call.
+    try {
+      await this.ensureSession();
+    } catch (e) {
+      this.processing = false;
+      this.handleSessionError(e);
+      return;
+    }
 
     const orderTotal = this.total;
     const orderEmail = this.customer.email;
@@ -246,7 +307,15 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         label: 'paypal',
         height: 48
       },
-      createOrder: () => {
+      createOrder: async () => {
+        // Establish a session (guest auto-account) BEFORE the first authed
+        // call — paypalService.createOrder needs the JWT.
+        try {
+          await this.ensureSession();
+        } catch (e) {
+          this.ngZone.run(() => this.handleSessionError(e));
+          throw e; // aborts the PayPal order cleanly
+        }
         // Call our backend to create the PayPal order
         return this.paypalService.createOrder({
           items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),

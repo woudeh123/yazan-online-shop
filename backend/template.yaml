@@ -126,6 +126,9 @@ Resources:
       ExplicitAuthFlows:
         - ALLOW_USER_SRP_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
+        # Needed by the guest-checkout Lambda: it provisions a Cognito user
+        # server-side and signs in on their behalf via ADMIN_USER_PASSWORD_AUTH.
+        - ALLOW_ADMIN_USER_PASSWORD_AUTH
       PreventUserExistenceErrors: ENABLED
       # Short-lived sessions: refresh token capped at 1 day so closing the browser
       # for a day forces re-login. Frontend can opt into sessionStorage for an
@@ -1581,6 +1584,40 @@ Resources:
             ApiId: !Ref ShopApi
             Path: /recent-sales
             Method: GET
+            Auth:
+              Authorizer: NONE
+
+  # Guest checkout: provisions a Cognito user server-side so customers can
+  # buy without a visible login/registration step. PUBLIC route — the only
+  # side effect is creating a user with a random unknown password; rate is
+  # bounded by the API stage throttle. See lambdas/auth/guest_session.py.
+  GuestSessionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yazan-shop-guest-session-${Environment}'
+      Handler: guest_session.handler
+      CodeUri: src/lambdas/auth/
+      Timeout: 15
+      Environment:
+        Variables:
+          USER_POOL_ID: !Ref UserPool
+          USER_POOL_CLIENT_ID: !Ref UserPoolClient
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminGetUser
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminSetUserPassword
+                - cognito-idp:AdminInitiateAuth
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ShopApi
+            Path: /auth/guest-session
+            Method: POST
             Auth:
               Authorizer: NONE
 

@@ -1,5 +1,13 @@
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, Subscription, fromEvent, merge } from 'rxjs';
+import { HttpBackend, HttpClient } from '@angular/common/http';
+import {
+  BehaviorSubject,
+  Observable,
+  Subscription,
+  firstValueFrom,
+  fromEvent,
+  merge,
+} from 'rxjs';
 import { auditTime } from 'rxjs/operators';
 import {
   CognitoUserPool,
@@ -7,6 +15,9 @@ import {
   AuthenticationDetails,
   CognitoUserAttribute,
   CognitoUserSession,
+  CognitoIdToken,
+  CognitoAccessToken,
+  CognitoRefreshToken,
   ICognitoStorage,
 } from 'amazon-cognito-identity-js';
 import { environment } from '../../../environments/environment';
@@ -17,6 +28,24 @@ export interface AuthUser {
   groups: string[];
   idToken: string;
   accessToken: string;
+}
+
+/** Raised by startGuestSession when the email already has a real account —
+ *  the checkout flow catches this and routes the customer to /auth. */
+export class GuestAccountExistsError extends Error {
+  constructor() {
+    super('account-exists');
+    this.name = 'GuestAccountExistsError';
+  }
+}
+
+interface GuestSessionResponse {
+  idToken: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  email: string;
+  isNewGuest: boolean;
 }
 
 const REMEMBER_FLAG_KEY = 'auth.remember';
@@ -72,7 +101,16 @@ export class AuthService implements OnDestroy {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private activitySub: Subscription | null = null;
 
-  constructor(private zone: NgZone) {
+  /**
+   * Bare HttpClient built straight off HttpBackend — it bypasses the
+   * interceptor chain. The guest-session endpoint is public, and going
+   * through AuthInterceptor (which itself depends on AuthService) would
+   * create a DI cycle. Plain backend = no cycle, no stale auth header.
+   */
+  private readonly http: HttpClient;
+
+  constructor(private zone: NgZone, httpBackend: HttpBackend) {
+    this.http = new HttpClient(httpBackend);
     if (this.isConfigured) {
       this.userPool = new CognitoUserPool({
         UserPoolId: environment.cognitoUserPoolId,
@@ -190,6 +228,60 @@ export class AuthService implements OnDestroy {
         onFailure: (err) => reject(err),
       });
     });
+  }
+
+  /** --- Guest Session (passwordless auto-account) ---
+   * Used by guest checkout: the backend silently provisions a real Cognito
+   * user and returns a token set. We adopt those tokens as the current
+   * session via the SDK's setSignInUserSession, so from here on the app
+   * behaves exactly as if the customer had logged in normally — same
+   * interceptor header, same order/ticket/email flows, zero special cases.
+   *
+   * Guest tokens go to sessionStorage (remember-me OFF): the customer can
+   * "claim" the account afterwards by setting a password (forgot-password).
+   *
+   * @throws GuestAccountExistsError if the email already has an account.
+   */
+  async startGuestSession(email: string, name = ''): Promise<AuthUser> {
+    if (!this.isConfigured) throw new Error('Cognito not configured.');
+
+    localStorage.removeItem(REMEMBER_FLAG_KEY); // guest → sessionStorage mode
+    this.storage.clear();
+
+    let resp: GuestSessionResponse;
+    try {
+      resp = await firstValueFrom(
+        this.http.post<GuestSessionResponse>(
+          `${environment.apiUrl}/auth/guest-session`,
+          { email, name },
+        ),
+      );
+    } catch (e: unknown) {
+      const err = e as { status?: number };
+      if (err?.status === 409) throw new GuestAccountExistsError();
+      throw new Error('Could not start guest session.');
+    }
+
+    // Adopt the returned tokens as the SDK's current session. setSign-
+    // InUserSession writes them into our SwitchableCognitoStorage, so a
+    // page reload within the refresh-token window revives the session
+    // just like a normal login.
+    const cognitoUser = new CognitoUser({
+      Username: email,
+      Pool: this.userPool!,
+      Storage: this.storage,
+    });
+    const session = new CognitoUserSession({
+      IdToken: new CognitoIdToken({ IdToken: resp.idToken }),
+      AccessToken: new CognitoAccessToken({ AccessToken: resp.accessToken }),
+      RefreshToken: new CognitoRefreshToken({ RefreshToken: resp.refreshToken }),
+    });
+    cognitoUser.setSignInUserSession(session);
+
+    const user = this.extractUser(session);
+    this.currentUserSubject.next(user);
+    this.startIdleWatch();
+    return user;
   }
 
   /** --- Forgot Password (request code) --- */

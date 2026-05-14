@@ -2,7 +2,20 @@
 
 > **Try the API**: the OpenAPI / Swagger portal lives at `https://swagger.<domain>` (prod) and `https://swagger-dev.<domain>` (dev). Paste a Cognito **ID token** into the "Authorize" strip at the top and every "Try it out" call gets `Authorization: Bearer <token>`. See [openapi.md](./openapi.md) for how the spec is generated.
 
-There are no custom auth Lambdas. All authentication happens against the Cognito User Pool client from the browser via `amazon-cognito-identity-js`. The backend only **consumes** the resulting JWTs via the API Gateway JWT authorizer.
+Almost all authentication happens against the Cognito User Pool client from the browser via `amazon-cognito-identity-js`; the backend only **consumes** the resulting JWTs via the API Gateway JWT authorizer. The **one** custom auth Lambda is `lambdas/auth/guest_session.py` — see "Guest checkout" below.
+
+## Guest checkout (passwordless auto-account)
+
+Customers can buy without a visible login/registration step. At checkout a guest enters only their email + shipping address; the SPA calls **`POST /auth/guest-session`** (public, `Authorizer: NONE`) which:
+
+1. If the email already has an account → `409 {accountExists:true}`; the SPA routes the customer to `/auth` to log in (we never silently provision over a real account).
+2. Otherwise → `admin_create_user` (invite mail suppressed) + `admin_set_user_password` (permanent random) + `admin_initiate_auth` (`ADMIN_USER_PASSWORD_AUTH`) → returns an Id/Access/Refresh token set.
+
+The SPA adopts those tokens via `AuthService.startGuestSession()` → `cognitoUser.setSignInUserSession()`, so **everything downstream — order creation, PayPal, confirmation email, support tickets — runs on the exact same authenticated path as a normal login.** No order/payment code is guest-aware.
+
+"Optional account creation after purchase" = the guest's account already exists; they just set a password later via the standard forgot-password flow. The checkout success screen shows a "secure your account" CTA. The browser cart is client-side (`localStorage`), shared between guest and logged-in state — there is no separate guest cart to merge.
+
+Requires `ALLOW_ADMIN_USER_PASSWORD_AUTH` on the User Pool Client (set in `template.yaml`).
 
 ## How clients authenticate
 
