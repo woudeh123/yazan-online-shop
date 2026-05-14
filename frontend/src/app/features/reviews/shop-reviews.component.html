@@ -63,12 +63,45 @@
     <ul *ngIf="!loading && reviews.length > 0" class="reviews__list">
       <li *ngFor="let r of reviews" class="review-card">
         <header class="review-card__head">
-          <strong>{{ r.userName || 'Kunde' }}</strong>
+          <!-- Name/email truncates with ellipsis via CSS; full value on hover. -->
+          <strong class="review-card__name" [title]="r.userName || 'Kunde'">
+            {{ r.userName || 'Kunde' }}
+          </strong>
           <span class="review-card__stars" aria-hidden="true">{{ formatStars(r.rating) }}</span>
-          <span class="review-card__date">{{ formatDate(r.updatedAt || r.createdAt) }}</span>
         </header>
         <p *ngIf="r.comment" class="review-card__body">{{ r.comment }}</p>
+        <footer class="review-card__foot">
+          <span class="review-card__date">{{ formatDate(r.updatedAt || r.createdAt) }}</span>
+          <button
+            *ngIf="auth.isAdmin"
+            type="button"
+            class="review-card__delete"
+            (click)="askDelete(r)"
+            aria-label="Bewertung löschen">
+            Löschen
+          </button>
+        </footer>
       </li>
     </ul>
+  </div>
+
+  <!-- Admin delete confirmation modal -->
+  <div *ngIf="pendingDelete" class="reviews__modal-backdrop" (click)="cancelDelete()">
+    <div class="reviews__modal" (click)="$event.stopPropagation()">
+      <h3>Bewertung löschen?</h3>
+      <p class="reviews__modal-text">
+        Bewertung von <strong>{{ pendingDelete.userName || 'Kunde' }}</strong> wird
+        unwiderruflich gelöscht.
+      </p>
+      <p *ngIf="deleteError" class="reviews__error">{{ deleteError }}</p>
+      <div class="reviews__modal-actions">
+        <button type="button" class="reviews__btn-ghost" (click)="cancelDelete()" [disabled]="deleting">
+          Abbrechen
+        </button>
+        <button type="button" class="reviews__btn-danger" (click)="confirmDelete()" [disabled]="deleting">
+          {{ deleting ? 'Lösche…' : 'Endgültig löschen' }}
+        </button>
+      </div>
+    </div>
   </div>
 </section>

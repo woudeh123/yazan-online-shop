@@ -138,44 +138,152 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 1rem;
+    // Cards in the same row stretch to the tallest one (grid default) — the
+    // flex layout inside each card then keeps the date/actions pinned to the
+    // bottom, so every card reads as the same shape regardless of content.
+    align-items: stretch;
+  }
+
+  // ── Admin delete confirmation modal ──
+  &__modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 1rem;
+  }
+
+  &__modal {
+    background: var(--color-surface-elevated, #fff);
+    color: var(--color-text, #111);
+    border: 1px solid var(--color-border, #e5e5e5);
+    border-radius: 12px;
+    padding: 1.5rem;
+    max-width: 380px;
+    width: 100%;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+
+    h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+  }
+
+  &__modal-text {
+    color: var(--color-text-secondary, #555);
+    font-size: 0.92rem;
+    margin: 0 0 1rem;
+  }
+
+  &__modal-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+  }
+
+  &__btn-ghost,
+  &__btn-danger {
+    padding: 0.55rem 1rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--color-border, #e5e5e5);
+
+    &:disabled { opacity: 0.55; cursor: not-allowed; }
+  }
+
+  &__btn-ghost {
+    background: var(--color-surface-elevated, #fff);
+    color: var(--color-text, #111);
+  }
+
+  &__btn-danger {
+    background: #b91c1c;
+    border-color: #b91c1c;
+    color: #fff;
   }
 }
 
+// ── Standardized review card ──
+// Fixed structure: head (name + stars) / body (comment) / foot (date + admin
+// action). Flex column so every card has identical internal rhythm and the
+// foot is always bottom-pinned, no matter how short or long the comment is.
 .review-card {
   background: var(--color-surface-elevated, #fff);
   border: 1px solid var(--color-border, #e5e5e5);
   border-radius: 10px;
   padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  box-sizing: border-box;
 
   &__head {
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
 
-    strong {
-      font-size: 0.95rem;
-    }
+  // Name/email: hard cap the width and ellipsis-truncate. Handles the
+  // "oudeh.online0@gmail.com…" case and keeps every head row the same shape.
+  &__name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__stars {
     color: #f5b301;
     letter-spacing: 1px;
-    font-size: 0.95rem;
+    font-size: 1rem;
+    line-height: 1;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
-  &__date {
-    margin-left: auto;
-    color: var(--color-text-tertiary, #888);
-    font-size: 0.78rem;
-  }
-
+  // Body grows to fill the card so the foot stays pinned to the bottom.
+  // `overflow-wrap: anywhere` breaks long unbroken strings (URLs, no-space
+  // text) instead of widening the card.
   &__body {
     color: var(--color-text-secondary, #444);
     font-size: 0.92rem;
     line-height: 1.5;
     margin: 0;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    flex: 1;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  &__date {
+    color: var(--color-text-tertiary, #888);
+    font-size: 0.78rem;
+  }
+
+  &__delete {
+    background: transparent;
+    border: 1px solid var(--color-border, #e5e5e5);
+    color: #b91c1c;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.25rem 0.6rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.12s;
+
+    &:hover { background: #fef2f2; }
   }
 }
