@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 
@@ -12,7 +13,11 @@ export class AccountComponent {
   exporting = false;
   exportError = '';
 
-  constructor(public auth: AuthService, private http: HttpClient) {}
+  constructor(
+    public auth: AuthService,
+    private http: HttpClient,
+    private t: TranslateService,
+  ) {}
 
   /** GDPR Art. 15 export — fetch all data, build a downloadable .json blob. */
   exportData(): void {
@@ -34,7 +39,7 @@ export class AccountComponent {
       },
       error: (err) => {
         this.exporting = false;
-        this.exportError = err?.error?.error || 'Export fehlgeschlagen.';
+        this.exportError = err?.error?.error || this.t.instant('account.exportError');
       }
     });
   }

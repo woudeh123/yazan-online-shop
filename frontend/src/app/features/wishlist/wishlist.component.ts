@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
 import { WishlistEntry, WishlistService } from '../../core/services/wishlist.service';
 import { CartService } from '../../core/services/cart.service';
 
@@ -17,6 +18,7 @@ export class WishlistComponent implements OnInit {
     private wishlist: WishlistService,
     private cart: CartService,
     private router: Router,
+    private t: TranslateService,
   ) {}
 
   ngOnInit(): void {
@@ -32,7 +34,7 @@ export class WishlistComponent implements OnInit {
         this.loading = false;
       },
       error: () => {
-        this.error = 'Wunschliste konnte nicht geladen werden.';
+        this.error = this.t.instant('wishlist.loadFailed');
         this.loading = false;
       },
     });

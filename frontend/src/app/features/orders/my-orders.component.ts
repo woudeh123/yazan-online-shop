@@ -53,7 +53,7 @@ export class MyOrdersComponent implements OnInit {
         this.loading = false;
       },
       error: () => {
-        this.error = 'Bestellungen konnten nicht geladen werden.';
+        this.error = this.t.instant('orders.loadFailed');
         this.loading = false;
       }
     });
@@ -98,7 +98,7 @@ export class MyOrdersComponent implements OnInit {
       },
       error: (err) => {
         draft.saving = false;
-        draft.error = err?.error?.error || 'Notiz konnte nicht gespeichert werden.';
+        draft.error = err?.error?.error || this.t.instant('orders.noteSaveFailed');
       }
     });
   }
@@ -140,7 +140,7 @@ export class MyOrdersComponent implements OnInit {
     const draft = this.feedbackDrafts[orderId];
     if (!draft || draft.submitting || draft.existing) return;
     if (draft.rating < 1 || draft.rating > 5) {
-      draft.error = 'Bitte 1 bis 5 Sterne wählen.';
+      draft.error = this.t.instant('orders.feedbackInvalidRating');
       return;
     }
     draft.submitting = true;
@@ -159,7 +159,7 @@ export class MyOrdersComponent implements OnInit {
       },
       error: (err) => {
         draft.submitting = false;
-        draft.error = err?.error?.error || 'Feedback konnte nicht gespeichert werden.';
+        draft.error = err?.error?.error || this.t.instant('orders.feedbackSaveFailed');
       }
     });
   }
@@ -210,9 +210,11 @@ export class MyOrdersComponent implements OnInit {
   }
 
   paymentLabel(order: Order): string {
-    const method = order.paymentMethod === 'bank_transfer' ? 'Überweisung' : 'PayPal';
+    const method = this.t.instant(
+      order.paymentMethod === 'bank_transfer' ? 'payment.bankTransfer' : 'payment.paypal',
+    );
     const status = order.paymentStatus === 'completed' || order.paymentStatus === 'paid'
-      ? 'bezahlt'
+      ? this.t.instant('payment.paid')
       : (order.paymentStatus || '–');
     return `${method} · ${status}`;
   }

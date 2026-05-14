@@ -1,13 +1,13 @@
 <section class="wishlist">
   <div class="wishlist__inner">
-    <h1>Meine Wunschliste</h1>
+    <h1>{{ 'wishlist.title' | translate }}</h1>
 
-    <div *ngIf="loading" class="wishlist__loading">Wird geladen …</div>
+    <div *ngIf="loading" class="wishlist__loading">{{ 'common.loading' | translate }}</div>
     <p *ngIf="error && !loading" class="wishlist__error">{{ error }}</p>
 
     <div *ngIf="!loading && entries.length === 0 && !error" class="wishlist__empty">
-      <p>Deine Wunschliste ist leer. Klicke auf das Herz bei einem Produkt, um es hier zu speichern.</p>
-      <a routerLink="/products" class="btn btn--primary">Zu den Produkten</a>
+      <p>{{ 'wishlist.emptyText' | translate }}</p>
+      <a routerLink="/products" class="btn btn--primary">{{ 'wishlist.toProducts' | translate }}</a>
     </div>
 
     <ul *ngIf="!loading && entries.length > 0" class="wishlist__list">
@@ -19,10 +19,10 @@
           <p class="wishlist-card__price">{{ formatPrice(entry.product.price) }}</p>
           <div class="wishlist-card__actions">
             <button type="button" (click)="addToCart(entry)" class="btn btn--primary btn--sm">
-              In den Warenkorb
+              {{ 'products.addToCart' | translate }}
             </button>
             <button type="button" (click)="remove(entry.product.id)" class="wishlist-card__remove">
-              Entfernen
+              {{ 'wishlist.remove' | translate }}
             </button>
           </div>
         </div>

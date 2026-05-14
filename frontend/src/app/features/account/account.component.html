@@ -1,24 +1,24 @@
 <section class="account">
   <div class="account__inner">
-    <h1>Mein Konto</h1>
+    <h1>{{ 'account.title' | translate }}</h1>
 
     <div class="account__card">
-      <h2>Kontodaten</h2>
-      <p><strong>Name:</strong> {{ auth.currentUser?.name || '–' }}</p>
-      <p><strong>E-Mail:</strong> {{ auth.currentUser?.email }}</p>
+      <h2>{{ 'account.dataTitle' | translate }}</h2>
+      <p><strong>{{ 'account.name' | translate }}:</strong> {{ auth.currentUser?.name || '–' }}</p>
+      <p><strong>{{ 'account.email' | translate }}:</strong> {{ auth.currentUser?.email }}</p>
     </div>
 
     <div class="account__card">
-      <h2>Datenschutz (DSGVO)</h2>
-      <p>Du hast das Recht, eine Kopie aller bei uns gespeicherten Daten zu erhalten (Art. 15 DSGVO).</p>
+      <h2>{{ 'account.gdprTitle' | translate }}</h2>
+      <p>{{ 'account.gdprText' | translate }}</p>
       <button type="button" class="btn btn--primary" (click)="exportData()" [disabled]="exporting">
-        {{ exporting ? 'Wird vorbereitet …' : 'Meine Daten als JSON herunterladen' }}
+        {{ (exporting ? 'account.exporting' : 'account.exportBtn') | translate }}
       </button>
       <p *ngIf="exportError" class="account__error">{{ exportError }}</p>
       <p class="account__hint">
-        Für die Löschung deines Kontos schreibe uns bitte an
+        {{ 'account.deleteHintBefore' | translate }}
         <a href="mailto:oudeh.yazan0&#64;gmail.com">oudeh.yazan0&#64;gmail.com</a>
-        — wir bearbeiten Anfragen innerhalb von 30 Tagen (Art. 17 DSGVO).
+        {{ 'account.deleteHintAfter' | translate }}
       </p>
     </div>
   </div>
