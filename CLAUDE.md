@@ -33,3 +33,9 @@ Always make like even junior can understand it
 * Warn about scalability risks
 * Suggest cost optimizations
 * Preserve existing AWS patterns
+
+## Git Workflow
+
+After every development step: double-check the current branch, then `git add -A`.
+Commit as `AB#<feature-number> <one-line summary>` — branch `feature/10-ticket-system` → `AB#10`.
+Then `git push origin <current-branch>`.
