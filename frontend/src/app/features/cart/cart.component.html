@@ -3,9 +3,9 @@
   <!-- Empty State -->
   <div *ngIf="items.length === 0" class="cart__empty">
     <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-    <h3>Dein Warenkorb ist leer</h3>
-    <p>Füge Laptops hinzu, um loszulegen.</p>
-    <button (click)="continueShopping()" class="btn btn--primary">Laptops entdecken</button>
+    <h3>{{ 'cart.emptyTitle' | translate }}</h3>
+    <p>{{ 'cart.emptyText' | translate }}</p>
+    <button (click)="continueShopping()" class="btn btn--primary">{{ 'cart.discover' | translate }}</button>
   </div>
 
   <!-- Cart with Items -->
@@ -20,16 +20,16 @@
         <div class="cart-item__info">
           <h4 class="cart-item__name">{{ item.name }}</h4>
           <span *ngIf="item.category" class="cart-item__cat">{{ item.category }}</span>
-          <div class="cart-item__qty" role="group" aria-label="Menge">
-            <button type="button" (click)="changeQuantity(item, -1)" aria-label="Weniger">−</button>
+          <div class="cart-item__qty" role="group" [attr.aria-label]="'cart.qtyAria' | translate">
+            <button type="button" (click)="changeQuantity(item, -1)" [attr.aria-label]="'cart.less' | translate">−</button>
             <span>{{ item.quantity }}</span>
             <button type="button" (click)="changeQuantity(item, 1)"
                     [disabled]="item.stock !== undefined && item.quantity >= item.stock"
-                    aria-label="Mehr">+</button>
+                    [attr.aria-label]="'cart.more' | translate">+</button>
           </div>
         </div>
         <div class="cart-item__price">{{ formatPrice(item.price * item.quantity) }}</div>
-        <button (click)="removeItem(item.id)" class="cart-item__remove" aria-label="Entfernen">
+        <button (click)="removeItem(item.id)" class="cart-item__remove" [attr.aria-label]="'cart.remove' | translate">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -37,25 +37,25 @@
 
     <!-- Summary -->
     <aside class="cart__summary">
-      <h3>Bestellübersicht</h3>
+      <h3>{{ 'cart.summary' | translate }}</h3>
       <div class="summary__row">
-        <span>Zwischensumme</span>
+        <span>{{ 'cart.subtotal' | translate }}</span>
         <span>{{ formatPrice(subtotal) }}</span>
       </div>
       <div class="summary__row">
-        <span>Versand</span>
-        <span class="summary__free">Kostenlos</span>
+        <span>{{ 'cart.shipping' | translate }}</span>
+        <span class="summary__free">{{ 'common.free' | translate }}</span>
       </div>
       <div class="summary__divider"></div>
       <div class="summary__row summary__row--total">
-        <span>Gesamt</span>
+        <span>{{ 'cart.total' | translate }}</span>
         <span>{{ formatPrice(total) }}</span>
       </div>
       <button (click)="checkout()" class="btn btn--primary btn--full">
-        Zur Kasse
+        {{ 'cart.checkout' | translate }}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
       </button>
-      <button (click)="continueShopping()" class="btn btn--ghost btn--full">Weiter einkaufen</button>
+      <button (click)="continueShopping()" class="btn btn--ghost btn--full">{{ 'cart.continue' | translate }}</button>
     </aside>
 
   </div>

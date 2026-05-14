@@ -28,7 +28,12 @@
 }
 
 .ops {
-  padding: 2rem 1.25rem;
+  // Centred, capped at the shared admin width (1800px) — consistent with the
+  // product/order/dashboard pages. Slim viewport-aware side gutter. `--bg`
+  // equals the page background so the centred block has no visible edge.
+  max-width: var(--admin-max-width);
+  margin: 0 auto;
+  padding: 2rem clamp(0.85rem, 2.5vw, 2rem);
   background: var(--bg);
   min-height: 100vh;
   color: var(--text);

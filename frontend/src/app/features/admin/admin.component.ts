@@ -9,7 +9,6 @@ import {
   UpdateOrderStatusRequest,
   FeedbackEntry,
 } from '../../core/services/order.service';
-import { AdminShopReview, ReviewService } from '../../core/services/review.service';
 import { AdminCoupon, CouponService } from '../../core/services/coupon.service';
 import { AdminToolsService, AuditEntry } from '../../core/services/admin-tools.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -58,14 +57,6 @@ export class AdminComponent implements OnInit, OnDestroy {
   readonly orderStatuses = ORDER_STATUSES;
   readonly carriers = CARRIERS;
 
-  // Shop-wide reviews moderation: list of all reviews + their userId, plus
-  // a per-row "deleting" flag so the UI can disable the delete button while
-  // the request is in flight (avoids accidental double-clicks).
-  shopReviews: AdminShopReview[] = [];
-  shopReviewsLoading = false;
-  shopReviewsError = '';
-  reviewDeleting: Record<string, boolean> = {};
-
   // Coupons section
   coupons: AdminCoupon[] = [];
   couponsLoading = false;
@@ -113,7 +104,6 @@ export class AdminComponent implements OnInit, OnDestroy {
   constructor(
     private productService: ProductService,
     private orderService: OrderService,
-    private reviewService: ReviewService,
     private couponService: CouponService,
     private adminTools: AdminToolsService,
     private route: ActivatedRoute,
@@ -138,7 +128,6 @@ export class AdminComponent implements OnInit, OnDestroy {
 
     this.loadProducts();
     this.loadOrders();
-    this.loadShopReviews();
     this.loadCoupons();
   }
 
@@ -256,36 +245,6 @@ export class AdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  loadShopReviews(): void {
-    this.shopReviewsLoading = true;
-    this.shopReviewsError = '';
-    this.reviewService.adminList().subscribe({
-      next: (rs) => {
-        this.shopReviews = rs || [];
-        this.shopReviewsLoading = false;
-      },
-      error: () => {
-        this.shopReviewsError = 'Bewertungen konnten nicht geladen werden.';
-        this.shopReviewsLoading = false;
-      }
-    });
-  }
-
-  deleteShopReview(userId: string): void {
-    if (!userId || this.reviewDeleting[userId]) return;
-    if (!confirm('Diese Bewertung wirklich endgültig löschen?')) return;
-    this.reviewDeleting[userId] = true;
-    this.reviewService.adminDelete(userId).subscribe({
-      next: () => {
-        this.shopReviews = this.shopReviews.filter(r => r.userId !== userId);
-        this.reviewDeleting[userId] = false;
-      },
-      error: () => {
-        this.reviewDeleting[userId] = false;
-        this.shopReviewsError = 'Bewertung konnte nicht gelöscht werden.';
-      }
-    });
-  }
 
   private focusPendingOrder(): void {
     if (!this.pendingFocusOrderId) return;

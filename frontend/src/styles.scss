@@ -65,11 +65,20 @@
   --font-display: 'DM Sans', 'Inter', sans-serif;
 
   // Layout
-  // Wider container + taller nav as part of the global up-scale (see the
-  // `html { font-size }` note below). The shop felt under-scaled / cramped;
-  // these give content more room to breathe and read as premium.
-  --max-width: 1280px;
+  // ONE container width for the whole platform — storefront, navbar, footer,
+  // admin, dashboards. Everything lines up: the header always aligns with
+  // page content, no page feels narrower/wider than its neighbour. 1800px
+  // ≈ 90% usage on a 1920 laptop, still bounded so wide tables stay
+  // readable on ultrawide / 1440p screens.
+  //
+  // Exceptions kept deliberately narrow (good UX, NOT a miss): the auth
+  // card (~420px form), the account page (~720px) and legal pages (~740px
+  // reading width). Wide = data/grid pages; constrained = forms/long text.
+  --max-width: 1800px;
   --nav-height: 68px;
+  // Alias kept so admin components have a stable token name; it tracks
+  // --max-width so the platform stays single-source-of-truth.
+  --admin-max-width: var(--max-width);
 }
 
 // Dark theme — toggled via [data-theme=dark] on the <html> element.

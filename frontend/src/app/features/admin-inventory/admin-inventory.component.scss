@@ -42,7 +42,11 @@
 }
 
 .inv {
-  padding: 2rem 1.5rem;
+  // Centred + capped at the shared admin width (1800px) — consistent with
+  // the other admin pages; slim viewport-aware side gutter.
+  max-width: var(--admin-max-width);
+  margin: 0 auto;
+  padding: 2rem clamp(0.85rem, 2.5vw, 2rem);
   background: var(--bg);
   min-height: 100vh;
   color: var(--text);

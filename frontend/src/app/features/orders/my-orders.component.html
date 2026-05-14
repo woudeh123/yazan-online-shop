@@ -1,24 +1,24 @@
 <section class="my-orders">
   <div class="my-orders__inner">
     <header class="my-orders__header">
-      <h1>Meine Bestellungen</h1>
+      <h1>{{ 'orders.title' | translate }}</h1>
       <button (click)="load()" class="btn btn--outline btn--sm" [disabled]="loading">
-        {{ loading ? 'Lädt …' : 'Aktualisieren' }}
+        {{ (loading ? 'orders.refreshing' : 'orders.refresh') | translate }}
       </button>
     </header>
 
     <div *ngIf="loading" class="my-orders__loading">
       <div class="spinner"></div>
-      <p>Bestellungen werden geladen …</p>
+      <p>{{ 'orders.loading' | translate }}</p>
     </div>
 
     <div *ngIf="error && !loading" class="my-orders__error">
       <p>{{ error }}</p>
-      <button (click)="load()" class="btn btn--outline btn--sm">Erneut versuchen</button>
+      <button (click)="load()" class="btn btn--outline btn--sm">{{ 'common.tryAgain' | translate }}</button>
     </div>
 
     <div *ngIf="!loading && !error && orders.length === 0" class="my-orders__empty">
-      <p>Du hast noch keine Bestellungen aufgegeben.</p>
+      <p>{{ 'orders.empty' | translate }}</p>
     </div>
 
     <ul *ngIf="!loading && orders.length > 0" class="my-orders__list">
@@ -38,7 +38,7 @@
 
         <div *ngIf="expandedId === order.orderId" class="order-card__body">
           <div class="order-card__section">
-            <h4>Lieferadresse</h4>
+            <h4>{{ 'orders.shippingAddress' | translate }}</h4>
             <p>
               {{ order.customer?.name }}<br>
               {{ order.customer?.street }}<br>
@@ -47,7 +47,7 @@
           </div>
 
           <div class="order-card__section">
-            <h4>Artikel</h4>
+            <h4>{{ 'orders.items' | translate }}</h4>
             <ul class="order-card__items">
               <li *ngFor="let item of order.items">
                 {{ item.name }} × {{ item.quantity }}
@@ -57,26 +57,26 @@
           </div>
 
           <div *ngIf="order.trackingNumber" class="order-card__section">
-            <h4>Versand</h4>
+            <h4>{{ 'orders.shipping' | translate }}</h4>
             <p>
-              {{ order.carrier || 'Versanddienstleister' }}: <strong>{{ order.trackingNumber }}</strong><br>
-              <a *ngIf="trackingUrl(order) as url" [href]="url" target="_blank" rel="noopener">Sendung verfolgen ↗</a>
+              {{ order.carrier || ('orders.carrierFallback' | translate) }}: <strong>{{ order.trackingNumber }}</strong><br>
+              <a *ngIf="trackingUrl(order) as url" [href]="url" target="_blank" rel="noopener">{{ 'orders.trackShipment' | translate }} ↗</a>
             </p>
           </div>
 
           <div class="order-card__section order-card__note">
-            <h4>Notiz an den Verkäufer</h4>
+            <h4>{{ 'orders.noteTitle' | translate }}</h4>
             <ng-container *ngIf="noteDrafts[order.orderId] as note">
               <textarea
                 [(ngModel)]="note.value"
                 maxlength="1000"
                 rows="3"
-                placeholder="Frage, Wunsch oder Hinweis zur Bestellung (optional)"
+                [placeholder]="'orders.notePlaceholder' | translate"
                 [disabled]="note.saving"
                 class="order-card__textarea"
               ></textarea>
               <p *ngIf="note.error" class="order-card__error">{{ note.error }}</p>
-              <p *ngIf="note.saved && !note.error" class="order-card__success">Notiz gespeichert.</p>
+              <p *ngIf="note.saved && !note.error" class="order-card__success">{{ 'orders.noteSaved' | translate }}</p>
               <button type="button" class="order-card__note-save"
                       (click)="saveNote(order.orderId)" [disabled]="note.saving">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -84,13 +84,13 @@
                   <polyline points="17 21 17 13 7 13 7 21"/>
                   <polyline points="7 3 7 8 15 8"/>
                 </svg>
-                {{ note.saving ? 'Wird gespeichert …' : 'Notiz speichern' }}
+                {{ (note.saving ? 'orders.noteSaving' : 'orders.noteSave') | translate }}
               </button>
             </ng-container>
           </div>
 
           <div *ngIf="(order.statusHistory || []).length > 0" class="order-card__section">
-            <h4>Verlauf</h4>
+            <h4>{{ 'orders.history' | translate }}</h4>
             <ul class="order-card__items">
               <li *ngFor="let h of order.statusHistory">
                 <span><strong>{{ statusLabelFor(h.status) }}</strong> · {{ formatDate(h.timestamp) }}</span>
@@ -100,19 +100,19 @@
 
           <!-- Feedback (only after delivered/returned) -->
           <div *ngIf="canLeaveFeedback(order)" class="order-card__section order-card__feedback">
-            <h4>Dein Feedback</h4>
+            <h4>{{ 'orders.feedbackTitle' | translate }}</h4>
             <ng-container *ngIf="feedbackDrafts[order.orderId] as draft">
-              <p *ngIf="!draft.loaded"><em>Wird geladen …</em></p>
+              <p *ngIf="!draft.loaded"><em>{{ 'common.loading' | translate }}</em></p>
 
               <div *ngIf="draft.loaded">
-                <div class="order-card__stars" role="radiogroup" aria-label="Bewertung">
+                <div class="order-card__stars" role="radiogroup" [attr.aria-label]="'orders.ratingAria' | translate">
                   <button *ngFor="let n of [1,2,3,4,5]"
                           type="button"
                           class="order-card__star"
                           [class.order-card__star--on]="n <= draft.rating"
                           [disabled]="!!draft.existing || draft.submitting"
                           (click)="setRating(order.orderId, n)"
-                          [attr.aria-label]="n + ' Sterne'">
+                          [attr.aria-label]="n + ' ' + ('orders.stars' | translate)">
                     ★
                   </button>
                 </div>
@@ -121,7 +121,7 @@
                           [(ngModel)]="draft.comment"
                           maxlength="2000"
                           rows="3"
-                          placeholder="Optionaler Kommentar"
+                          [placeholder]="'orders.feedbackCommentPlaceholder' | translate"
                           [disabled]="draft.submitting"
                           class="order-card__textarea"></textarea>
 
@@ -130,7 +130,7 @@
 
                 <ng-container *ngIf="draft.existing; else feedbackForm">
                   <p class="order-card__feedback-existing">
-                    <em>Eingereicht am {{ formatDate(draft.existing.createdAt) }}.</em>
+                    <em>{{ 'orders.feedbackSubmittedOn' | translate }} {{ formatDate(draft.existing.createdAt) }}.</em>
                   </p>
                   <p *ngIf="draft.existing.comment">{{ draft.existing.comment }}</p>
                 </ng-container>
@@ -138,7 +138,7 @@
                   <button type="button" class="btn btn--primary btn--sm"
                           (click)="submitFeedback(order.orderId)"
                           [disabled]="draft.submitting">
-                    {{ draft.submitting ? 'Wird gesendet …' : 'Feedback abschicken' }}
+                    {{ (draft.submitting ? 'orders.feedbackSubmitting' : 'orders.feedbackSubmit') | translate }}
                   </button>
                 </ng-template>
               </div>
@@ -146,7 +146,7 @@
           </div>
 
           <div class="order-card__section order-card__section--total">
-            <span>Gesamt</span>
+            <span>{{ 'orders.total' | translate }}</span>
             <strong>{{ formatPrice(order.total) }}</strong>
           </div>
         </div>

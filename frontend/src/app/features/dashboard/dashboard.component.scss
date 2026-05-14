@@ -25,9 +25,12 @@ $blue: #58a6ff;
   padding: 1.25rem 0 4rem;
 
   &__inner {
-    max-width: 1200px;
+    // Was 1200px — the analytics dashboard is wide-table + multi-column-grid
+    // heavy, so it uses the shared admin width token (1800px) with a slim,
+    // viewport-aware gutter. Far less wasted side space on desktop.
+    max-width: var(--admin-max-width);
     margin: 0 auto;
-    padding: 0 1.25rem;
+    padding: 0 clamp(0.85rem, 2.5vw, 2rem);
   }
 
   &__head {

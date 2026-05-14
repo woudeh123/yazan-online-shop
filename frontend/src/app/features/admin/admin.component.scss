@@ -45,9 +45,14 @@
 
 /* ── Panel ── */
 .admin__panel {
-  max-width: 1100px;
+  // Was 1100px — far too narrow, left huge empty gutters on desktop.
+  // Now uses the shared admin width token (1800px) with slimmer side
+  // padding so the data-dense product/order/coupon tables actually fill
+  // the screen. Still centred; `clamp` keeps the gutter sane on small
+  // laptops and never lets it collapse to 0 on mobile.
+  max-width: var(--admin-max-width);
   margin: 0 auto;
-  padding: 2rem 1.5rem 4rem;
+  padding: 1.5rem clamp(0.75rem, 2.5vw, 2rem) 4rem;
 }
 
 .admin__header {
@@ -246,20 +251,6 @@
     letter-spacing: 0.5px;
     font-weight: 600;
   }
-}
-
-.admin__review-stars {
-  color: #f5b301;
-  letter-spacing: 1px;
-  margin-right: 4px;
-}
-
-.admin__review-comment {
-  max-width: 380px;
-  font-size: 0.85rem;
-  color: var(--color-text);
-
-  em { color: var(--color-text-muted); }
 }
 
 .admin__customer-note {
