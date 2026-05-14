@@ -819,18 +819,28 @@ def handler(event, context):
             return error("Forbidden — admin access required", 403)
         return _admin_update(event)
 
-    # ── Customer (any authenticated user) ──
-    if route == "POST /tickets":
-        return _customer_create(event)
-    if route == "GET /tickets":
-        return _customer_list(event)
-    if route == "GET /tickets/{ticketId}":
-        return _customer_get(event)
-    if route == "POST /tickets/{ticketId}/messages":
-        return _customer_reply(event)
-    if route == "POST /tickets/{ticketId}/messages/upload-url":
-        return _upload_url(event)
-    if route == "PATCH /tickets/{ticketId}":
-        return _customer_update(event)
+    # ── Customer (authenticated NON-admin users only) ──
+    # Architectural rule: customers ask for support; admins manage support
+    # via /admin/tickets. An admin must never act through the customer
+    # portal — no "admin opening tickets against himself". We reject at the
+    # API edge too, not just in the SPA, so a hand-crafted request can't
+    # bypass the frontend route guard.
+    customer_routes = {
+        "POST /tickets": _customer_create,
+        "GET /tickets": _customer_list,
+        "GET /tickets/{ticketId}": _customer_get,
+        "POST /tickets/{ticketId}/messages": _customer_reply,
+        "POST /tickets/{ticketId}/messages/upload-url": _upload_url,
+        "PATCH /tickets/{ticketId}": _customer_update,
+    }
+    handler_fn = customer_routes.get(route)
+    if handler_fn is not None:
+        if is_admin(event):
+            return error(
+                "Admins manage tickets via the admin dashboard, "
+                "not the customer support portal.",
+                403,
+            )
+        return handler_fn(event)
 
     return error(f"Route not found: {method} {route}", 404)

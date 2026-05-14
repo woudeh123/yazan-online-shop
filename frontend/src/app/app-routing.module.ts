@@ -17,6 +17,7 @@ import { SupportComponent } from './features/support/support.component';
 import { AdminTicketsComponent } from './features/admin-tickets/admin-tickets.component';
 import { AdminGuard } from './admin.guard';
 import { AuthGuard } from './auth.guard';
+import { CustomerGuard } from './customer.guard';
 
 const routes: Routes = [
   { path: '', redirectTo: 'products', pathMatch: 'full' },
@@ -35,7 +36,9 @@ const routes: Routes = [
   { path: 'admin/inventory', component: AdminInventoryComponent, canActivate: [AdminGuard] },
   { path: 'admin/todos', component: AdminTodosComponent, canActivate: [AdminGuard] },
   { path: 'admin/tickets', component: AdminTicketsComponent, canActivate: [AdminGuard] },
-  { path: 'support', component: SupportComponent, canActivate: [AuthGuard] },
+  // Customer support portal — logged-in NON-admins only. CustomerGuard
+  // bounces admins to /admin/tickets so the two roles never cross over.
+  { path: 'support', component: SupportComponent, canActivate: [CustomerGuard] },
   { path: 'orders', component: MyOrdersComponent, canActivate: [AuthGuard] },
   { path: 'wishlist', component: WishlistComponent, canActivate: [AuthGuard] },
   { path: 'konto', component: AccountComponent, canActivate: [AuthGuard] },

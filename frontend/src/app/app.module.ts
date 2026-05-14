@@ -34,6 +34,7 @@ import { SharedModule } from './shared/shared.module';
 import { AppRoutingModule } from './app-routing.module';
 import { AdminGuard } from './admin.guard';
 import { AuthGuard } from './auth.guard';
+import { CustomerGuard } from './customer.guard';
 
 // Load translation JSONs from /assets/i18n/<lang>.json — bundled via the
 // `assets` glob in angular.json so they ship with the build.
@@ -91,7 +92,7 @@ export function HttpLoaderFactory(http: HttpClient) {
       },
     })
   ],
-  providers: [AdminGuard, AuthGuard],
+  providers: [AdminGuard, AuthGuard, CustomerGuard],
   bootstrap: [AppComponent]
 })
 export class AppModule { }
