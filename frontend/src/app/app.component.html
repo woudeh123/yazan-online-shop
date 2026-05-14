@@ -60,6 +60,9 @@
         </a>
         <a *ngIf="auth.isAdmin" routerLink="/admin/dashboard" routerLinkActive="nav__link--active" class="nav__link" (click)="closeMobileMenu()">{{ 'nav.dashboard' | translate }}</a>
         <a *ngIf="auth.isAdmin" routerLink="/admin" routerLinkActive="nav__link--active" class="nav__link" (click)="closeMobileMenu()">{{ 'nav.admin' | translate }}</a>
+        <!-- Admin operations dashboard. Distinct from the customer-facing
+             /support link above — admins answer + manage tickets here. -->
+        <a *ngIf="auth.isAdmin" routerLink="/admin/tickets" routerLinkActive="nav__link--active" class="nav__link" (click)="closeMobileMenu()">Tickets (Admin)</a>
 
         <!-- Theme toggle + language switcher live in the secondary group so they
              sit at the bottom of the mobile drawer instead of crowding the row. -->
