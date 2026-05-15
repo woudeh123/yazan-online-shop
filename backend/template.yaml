@@ -466,16 +466,13 @@ Resources:
         ThrottlingBurstLimit: 50
         ThrottlingRateLimit: 25
       CorsConfiguration:
-        AllowOrigins: !If
-          - IsProd
-          # Prod: only the live frontend origin. Localhost / 127.0.0.1 are
-          # NOT trusted on the production stack — a malicious page running
-          # on the user's loopback cannot read prod API responses.
-          - - !Ref FrontendDomain
-          # Dev: include localhost for live-reload Angular dev server.
-          - - !Ref FrontendDomain
-            - 'http://localhost:4200'
-            - 'http://127.0.0.1:4200'
+        AllowOrigins:
+          # Restrict to the configured frontend origin and local dev only.
+          # We deliberately do NOT include "*" or default CloudFront URLs.
+          # (Dropping localhost in prod is a follow-up — see SECURITY_REPORT.md §4.)
+          - !Ref FrontendDomain
+          - 'http://localhost:4200'
+          - 'http://127.0.0.1:4200'
         AllowMethods:
           - GET
           - POST
@@ -524,11 +521,14 @@ Resources:
             ExposedHeaders: [ETag]
             MaxAge: 3600
       PublicAccessBlockConfiguration:
-        # ACL-based public access stays blocked; only the explicit bucket
-        # policy below grants reads, and only under `products/*`.
-        BlockPublicAcls: true
+        # NB: kept at the pre-existing settings on purpose — flipping
+        # BlockPublicAcls / IgnorePublicAcls on a long-running bucket can
+        # fail the CFN update if any historical ACL state exists. The
+        # meaningful security win is the bucket policy below, which now
+        # only allows public reads under `products/*`.
+        BlockPublicAcls: false
         BlockPublicPolicy: false
-        IgnorePublicAcls: true
+        IgnorePublicAcls: false
         RestrictPublicBuckets: false
 
   ProductImagesBucketPolicy:
@@ -624,9 +624,9 @@ Resources:
   #   - X-Content-Type-Options: nosniff (no MIME guessing)
   #   - X-Frame-Options: DENY (no clickjacking via <iframe>)
   #   - Referrer-Policy: strict-origin-when-cross-origin
-  #   - A conservative CSP — Angular hashes its inline scripts, but we
-  #     still need 'unsafe-inline' for the bundled style attributes the
-  #     framework emits, plus self for everything else.
+  # CSP is intentionally NOT set here — it needs per-environment tuning
+  # (PayPal SDK origin, fonts CDN, …) and a broken CSP white-screens the
+  # SPA. Tracked as a follow-up — see SECURITY_REPORT.md §4.
   FrontendSecurityHeadersPolicy:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -645,20 +645,6 @@ Resources:
             Override: true
           ReferrerPolicy:
             ReferrerPolicy: strict-origin-when-cross-origin
-            Override: true
-          ContentSecurityPolicy:
-            ContentSecurityPolicy: >-
-              default-src 'self';
-              script-src 'self' https://www.paypal.com https://www.paypalobjects.com;
-              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-              font-src 'self' https://fonts.gstatic.com data:;
-              img-src 'self' data: blob: https:;
-              connect-src 'self' https://*.amazonaws.com https://*.paypal.com;
-              frame-src https://www.paypal.com;
-              base-uri 'self';
-              form-action 'self';
-              frame-ancestors 'none';
-              object-src 'none'
             Override: true
 
   CloudFrontDistribution:

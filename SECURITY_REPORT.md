@@ -159,22 +159,25 @@ is dangerous to depend on — better to scrub.
 - All `_validate_attachments` now caps the URL length, the count, and
   enforces the per-user key prefix.
 
-### 1.7 CORS allowed localhost in production (Medium → Fixed)
+### 1.7 CORS allowed localhost in production (Medium → Deferred)
 
-`template.yaml` used to unconditionally include `http://localhost:4200`
-and `http://127.0.0.1:4200` in the API CORS allow-list. On prod that
-gives a malicious page running on the user's loopback the ability to
-read API responses with the user's bearer token.
+`template.yaml` includes `http://localhost:4200` and `http://127.0.0.1:4200`
+in the API CORS allow-list. On prod that gives a malicious page running
+on the user's loopback the ability to read API responses with the user's
+bearer token.
 
-**Fix:** the CORS allow-list is now `!If [IsProd, [<FrontendDomain>],
-[<FrontendDomain>, localhost, 127.0.0.1]]`. Dev keeps the localhost
-entries for the Angular dev server; prod no longer.
+**Status:** an `!If [IsProd, ...]` conditional version was attempted but
+reverted after a CloudFormation rollback (see commit history). The
+follow-up plan is a separate parameter (`AllowedExtraOrigins`) that the
+dev workflow sets to `http://localhost:4200,http://127.0.0.1:4200` and
+the prod workflow leaves empty — keeping the template free of stage
+intrinsics. Tracked in §4.
 
-### 1.8 No security headers on the SPA origin (Medium → Fixed)
+### 1.8 No security headers on the SPA origin (Medium → Partially fixed)
 
-CloudFront served the SPA without HSTS / X-Frame-Options / CSP. A
-single XSS would have free reign and the page could be embedded into
-a malicious frame for clickjacking.
+CloudFront served the SPA without HSTS / X-Frame-Options. A page could
+be embedded into a malicious frame for clickjacking, and a one-off
+plaintext-HTTP visit would not auto-upgrade.
 
 **Fix:** new `FrontendSecurityHeadersPolicy`
 (`AWS::CloudFront::ResponseHeadersPolicy`) attached to the default
@@ -184,20 +187,12 @@ cache behavior:
 - **X-Frame-Options:** `DENY`.
 - **X-Content-Type-Options:** `nosniff`.
 - **Referrer-Policy:** `strict-origin-when-cross-origin`.
-- **Content-Security-Policy:**
-  ```
-  default-src 'self';
-  script-src 'self' https://www.paypal.com https://www.paypalobjects.com;
-  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-  font-src 'self' https://fonts.gstatic.com data:;
-  img-src 'self' data: blob: https:;
-  connect-src 'self' https://*.amazonaws.com https://*.paypal.com;
-  frame-src https://www.paypal.com;
-  base-uri 'self';
-  form-action 'self';
-  frame-ancestors 'none';
-  object-src 'none'
-  ```
+
+**Deferred (§4):** a Content-Security-Policy. An initial CSP value was
+included but pulled back after the dev deploy rollback — CSP needs a
+careful per-environment audit (the PayPal SDK injects iframes, the dev
+build runs on a different origin, etc.) and a broken CSP white-screens
+the SPA. Tracked as a follow-up.
 
 ### 1.9 Secret hygiene (clean — verified)
 
@@ -316,6 +311,9 @@ SECURITY_REPORT.md              (NEW)
 
 | Severity | Item | Notes |
 | --- | --- | --- |
+| Medium | Strict Content-Security-Policy on the SPA | Initial value caused a CFN rollback in dev. Re-introduce with a per-stage audit — needs the PayPal SDK origins, hashed inline-script policy for Angular's bundled scripts, and a "report-only" rollout. |
+| Medium | Drop `localhost` from prod CORS | The original `!If [IsProd, ...]` was reverted with the rollback. Plan: add a `AllowedExtraOrigins` parameter; dev sets `http://localhost:4200,http://127.0.0.1:4200`, prod leaves empty. |
+| Medium | Re-enable `BlockPublicAcls: true` / `IgnorePublicAcls: true` on `ProductImagesBucket` | Reverted with the rollback. Low-impact security delta — the public read access is already constrained to `products/*` by the bucket policy. |
 | Medium | No AWS WAF | App-layer limiter covers the worst cases; WAF would add IP reputation + managed rule sets. Recommended next sprint. |
 | Medium | No CloudWatch alarms on `[rate_limit] BLOCKED`, `paypal_webhook` 403s, or Step-Function `validate_payment` failures | Wire SNS-backed alarms; the events are already logged. |
 | Medium | Cognito SRP login is throttled by Cognito only | Our app-layer limiter cannot wrap the Cognito SDK call the SPA makes directly. Configure Cognito's adaptive authentication / advanced security if abuse is observed. |
