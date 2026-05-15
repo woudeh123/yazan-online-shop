@@ -20,6 +20,7 @@ from shared.dynamodb import get_products_table
 from shared.response import error, parse_body, success
 from shared.validation import (
     ValidationError,
+    optional_coupon_code,
     require_email,
     require_int,
     require_str,
@@ -120,8 +121,12 @@ def handler(event, context):
     shipping = Decimal("0")
 
     # Optional discount code — server-side re-validation so a tampered client
-    # can't sneak a free order past us.
-    coupon_code = normalize_code(body.get("couponCode"))
+    # can't sneak a free order past us. Reject obviously bogus shapes early so
+    # we don't burn a DDB read on `<script>` etc.
+    try:
+        coupon_code = optional_coupon_code(body.get("couponCode"))
+    except ValidationError as e:
+        return error(str(e), 400)
     discount = Decimal("0")
     coupon_meta = None
     if coupon_code:
@@ -144,7 +149,8 @@ def handler(event, context):
     order_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
 
-    # Build workflow input
+    # Build workflow input. `currency` + `total` together let validate_payment
+    # do the hard equality check on the captured PayPal amount.
     workflow_input = {
         "orderId": order_id,
         "userId": user_id,
@@ -156,6 +162,7 @@ def handler(event, context):
         "couponMeta": coupon_meta,
         "shipping": float(shipping),
         "total": float(total),
+        "currency": "EUR",
         "paymentMethod": payment_method,
         "paypalOrderId": paypal_order_id,
         "userEmail": get_user_email(event) or customer.get("email", ""),

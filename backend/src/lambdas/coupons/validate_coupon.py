@@ -6,8 +6,10 @@ code namespace.
 """
 
 from shared.auth import get_user_id
-from shared.coupons import coupon_is_active, discount_for, fetch_coupon, normalize_code
+from shared.coupons import coupon_is_active, discount_for, fetch_coupon
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
+from shared.validation import ValidationError, optional_coupon_code
 
 
 def handler(event, context):
@@ -15,8 +17,16 @@ def handler(event, context):
     if not user_id:
         return error("Unauthorized", 401)
 
+    # Rate-limit per user so a script can't brute-force the code namespace.
+    rl = enforce_default(event, bucket="coupon_validate", extra=user_id)
+    if rl is not None:
+        return rl
+
     body = parse_body(event) or {}
-    code = normalize_code(body.get("code"))
+    try:
+        code = optional_coupon_code(body.get("code"), field="code")
+    except ValidationError as e:
+        return error(str(e), 400)
     if not code:
         return error("Code is required")
 
@@ -26,6 +36,9 @@ def handler(event, context):
         return error("Subtotal must be a number", 400)
     if subtotal <= 0:
         return error("Subtotal must be greater than 0", 400)
+    # Hard upper bound — kills overflow/abuse attempts that pass huge floats.
+    if subtotal > 1_000_000:
+        return error("Subtotal too large", 400)
 
     coupon = fetch_coupon(code)
     is_valid, reason = coupon_is_active(coupon)

@@ -7,7 +7,6 @@ from decimal import Decimal
 
 import boto3
 import requests
-from boto3.dynamodb.conditions import Key
 
 from shared.auth import get_user_id
 from shared.dynamodb import get_orders_table
@@ -136,6 +135,7 @@ def handler(event, context):
                 "subtotal": db_order.get("subtotal", 0),
                 "shipping": db_order.get("shipping", 0),
                 "total": db_order.get("total", 0),
+                "currency": "EUR",
                 "paymentMethod": "paypal",
                 "paypalOrderId": paypal_order_id,
                 "paypalCaptureId": capture_id,

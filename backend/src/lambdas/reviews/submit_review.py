@@ -9,7 +9,9 @@ from datetime import datetime, timezone
 
 from shared.auth import get_user_id, get_user_name
 from shared.dynamodb import get_dynamodb
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
+from shared.validation import sanitize_text
 
 MAX_COMMENT_LEN = 1000
 MAX_NAME_LEN = 80
@@ -21,6 +23,11 @@ def handler(event, context):
     if not user_id:
         return error("Unauthorized", 401)
 
+    # Per-user limit so a customer can't spam edits to game review pagination.
+    rl = enforce_default(event, bucket="review_submit", extra=user_id)
+    if rl is not None:
+        return rl
+
     body = parse_body(event) or {}
 
     try:
@@ -30,7 +37,10 @@ def handler(event, context):
     if rating < 1 or rating > 5:
         return error("rating must be between 1 and 5", 400)
 
-    comment = str(body.get("comment") or "").strip()
+    # `sanitize_text` strips null bytes / control chars but keeps newlines so
+    # the customer can format multi-line reviews. HTML escaping happens at
+    # render time on the frontend.
+    comment = sanitize_text(body.get("comment"), max_len=MAX_COMMENT_LEN)
     if len(comment) > MAX_COMMENT_LEN:
         return error(f"comment may not exceed {MAX_COMMENT_LEN} characters", 400)
 

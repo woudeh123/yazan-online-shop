@@ -13,12 +13,13 @@ from shared.coupons import (
     coupon_is_active,
     discount_for,
     fetch_coupon,
-    normalize_code,
 )
 from shared.dynamodb import get_orders_table, get_products_table
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
 from shared.validation import (
     ValidationError,
+    optional_coupon_code,
     require_email,
     require_int,
     require_str,
@@ -61,6 +62,11 @@ def handler(event, context):
     user_id = get_user_id(event)
     if not user_id:
         return error("Unauthorized", 401)
+
+    # Per-user rate limit: bursting checkout button → PayPal abuse / DDB writes.
+    rl = enforce_default(event, bucket="paypal_create", extra=user_id)
+    if rl is not None:
+        return rl
 
     body = parse_body(event)
     if not body:
@@ -141,7 +147,10 @@ def handler(event, context):
 
     # Re-validate the coupon server-side, then re-charge PayPal for the
     # discounted amount — never trust the client's computed total.
-    coupon_code = normalize_code(body.get("couponCode"))
+    try:
+        coupon_code = optional_coupon_code(body.get("couponCode"))
+    except ValidationError as e:
+        return error(str(e), 400)
     discount = Decimal("0")
     coupon_meta = None
     if coupon_code:

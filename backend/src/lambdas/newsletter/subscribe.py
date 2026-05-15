@@ -5,7 +5,6 @@ Idempotency: re-subscribing with the same email re-sends the existing coupon
 instead of creating a new one — so a refresh-happy customer can't farm codes.
 """
 
-import json
 import os
 import re
 import secrets
@@ -14,6 +13,7 @@ from decimal import Decimal
 
 from shared.dynamodb import get_dynamodb
 from shared.mail import esc, send_html
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
 
 SUBSCRIBERS_TABLE = os.environ["NEWSLETTER_TABLE"]
@@ -49,6 +49,15 @@ def handler(event, context):
     email = str(body.get("email") or "").strip().lower()
     if not email or not EMAIL_RE.match(email) or len(email) > 200:
         return error("Bitte gültige E-Mail eingeben.", 400)
+
+    # Public endpoint → bot magnet. Throttle per IP AND per address so a
+    # single bot can't churn coupons for thousands of addresses.
+    rl = enforce_default(event, bucket="newsletter")
+    if rl is not None:
+        return rl
+    rl = enforce_default(event, bucket="newsletter", extra=email)
+    if rl is not None:
+        return rl
 
     subs_table = get_dynamodb().Table(SUBSCRIBERS_TABLE)
     coupons_table = get_dynamodb().Table(COUPONS_TABLE)
