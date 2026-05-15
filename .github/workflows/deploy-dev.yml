@@ -137,11 +137,22 @@ jobs:
             "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}"
             "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}"
             "PayPalMode=sandbox"
-            "PayPalWebhookId=${{ secrets.PAYPAL_WEBHOOK_ID_DEV }}"
             "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}"
             "SellerEmail=${SELLER_EMAIL}"
             "FrontendDomain=${FRONTEND_DOMAIN}"
           )
+
+          # PayPal webhook ID is optional in dev — SAM rejects an empty
+          # parameter value, so we only append it when the secret is set.
+          # Without it the webhook Lambda refuses every event (fail-closed),
+          # which is exactly what we want in dev until the operator wires
+          # PAYPAL_WEBHOOK_ID_DEV in GitHub Secrets.
+          PAYPAL_WEBHOOK_ID_DEV="${{ secrets.PAYPAL_WEBHOOK_ID_DEV }}"
+          if [ -n "$PAYPAL_WEBHOOK_ID_DEV" ]; then
+            PARAMS+=("PayPalWebhookId=$PAYPAL_WEBHOOK_ID_DEV")
+          else
+            echo "::warning::PAYPAL_WEBHOOK_ID_DEV secret is not set — webhook lambda will fail-closed. Add it under Settings → Secrets → Actions."
+          fi
           if [ "$USE_CUSTOM_DOMAIN" = "1" ]; then
             PARAMS+=(
               "DomainName=$DOMAIN_NAME"
