@@ -37,7 +37,9 @@ import string
 import boto3
 from botocore.exceptions import ClientError
 
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
+from shared.validation import header_safe
 
 USER_POOL_ID = os.environ["USER_POOL_ID"]
 USER_POOL_CLIENT_ID = os.environ["USER_POOL_CLIENT_ID"]
@@ -83,10 +85,21 @@ def _user_exists(email: str) -> bool:
 def handler(event, context):
     body = parse_body(event) or {}
     email = str(body.get("email") or "").strip().lower()
-    name = str(body.get("name") or "").strip()[:MAX_NAME_LEN]
+    # `name` ends up as a Cognito attribute; scrub control chars so a
+    # crafted name can't poison downstream emails (`name=foo\r\nBcc:...`).
+    name = header_safe(body.get("name"), max_len=MAX_NAME_LEN)
 
-    if not EMAIL_RE.match(email):
+    if not EMAIL_RE.match(email) or len(email) > 254:
         return error("A valid email is required", 400)
+
+    # Rate-limit BOTH by source IP and by email — stops one IP brute-forcing
+    # many addresses AND stops a distributed swarm hammering one address.
+    rl = enforce_default(event, bucket="auth")
+    if rl is not None:
+        return rl
+    rl = enforce_default(event, bucket="auth", extra=email)
+    if rl is not None:
+        return rl
 
     # 1. Existing account → do not hijack. Tell the SPA to route to login.
     if _user_exists(email):

@@ -137,6 +137,7 @@ jobs:
             "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_DEV }}"
             "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_DEV }}"
             "PayPalMode=sandbox"
+            "PayPalWebhookId=${{ secrets.PAYPAL_WEBHOOK_ID_DEV }}"
             "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}"
             "SellerEmail=${SELLER_EMAIL}"
             "FrontendDomain=${FRONTEND_DOMAIN}"

@@ -2,10 +2,16 @@
 
 All HTML body builders escape user-controlled values via html.escape so an
 attacker can't inject HTML/JS into the rendered mail.
+
+Header values (Subject, From, To) are scrubbed of CR/LF before they reach
+SES — this is the standard email-header injection defense, and it matters
+even with `send_email` because we sometimes route through the raw-MIME
+`send_raw_email` path for PDF attachments.
 """
 
 import html
 import os
+import re
 
 import boto3
 
@@ -19,9 +25,28 @@ def _client():
     return _ses
 
 
-FROM_EMAIL = os.environ.get("SES_EMAIL_FROM", "")
-FROM_NAME = os.environ.get("SES_FROM_NAME", "OUDEH Shop")
-FROM_SOURCE = f"{FROM_NAME} <{FROM_EMAIL}>" if FROM_EMAIL else ""
+# Newlines and other control chars don't belong in any email header.
+# Stripping them prevents an attacker from smuggling `\r\nBcc: ...` through
+# a user-supplied subject or display name.
+_HEADER_BAD = re.compile(r"[\r\n\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _scrub_header(value: str, max_len: int = 998) -> str:
+    """RFC 5322 caps header lines at 998 octets; we go conservative."""
+    return _HEADER_BAD.sub("", str(value or "")).strip()[:max_len]
+
+
+def _sanitize_from(name: str, email: str) -> str:
+    name_clean = _scrub_header(name, 80)
+    email_clean = _scrub_header(email, 254)
+    if not email_clean:
+        return ""
+    return f"{name_clean} <{email_clean}>" if name_clean else email_clean
+
+
+FROM_EMAIL = _scrub_header(os.environ.get("SES_EMAIL_FROM", ""))
+FROM_NAME = _scrub_header(os.environ.get("SES_FROM_NAME", "OUDEH Shop"))
+FROM_SOURCE = _sanitize_from(FROM_NAME, FROM_EMAIL)
 
 
 def esc(value) -> str:
@@ -67,16 +92,21 @@ def _wrap(inner_html: str) -> str:
 
 
 def send_html(to_email: str, subject: str, body_html: str) -> None:
-    """Send an HTML mail. Raises if SES rejects or no FROM is configured."""
+    """Send an HTML mail. Raises if SES rejects or no FROM is configured.
+
+    Subject and recipient are CR/LF-scrubbed (defense-in-depth — SES rejects
+    bad headers anyway, but we don't want to depend on that)."""
     if not FROM_SOURCE:
         raise RuntimeError("SES_EMAIL_FROM is not configured")
-    if not to_email:
+    to_clean = _scrub_header(to_email, 254)
+    subj_clean = _scrub_header(subject, 200)
+    if not to_clean:
         raise ValueError("recipient email is required")
     _client().send_email(
         Source=FROM_SOURCE,
-        Destination={"ToAddresses": [to_email]},
+        Destination={"ToAddresses": [to_clean]},
         Message={
-            "Subject": {"Data": subject, "Charset": "UTF-8"},
+            "Subject": {"Data": subj_clean, "Charset": "UTF-8"},
             "Body": {"Html": {"Data": _wrap(body_html), "Charset": "UTF-8"}},
         },
     )
@@ -97,13 +127,15 @@ def send_html_with_pdf(
 
     if not FROM_SOURCE:
         raise RuntimeError("SES_EMAIL_FROM is not configured")
-    if not to_email:
+    to_clean = _scrub_header(to_email, 254)
+    subj_clean = _scrub_header(subject, 200)
+    if not to_clean:
         raise ValueError("recipient email is required")
 
     msg = MIMEMultipart("mixed")
-    msg["Subject"] = subject
+    msg["Subject"] = subj_clean
     msg["From"] = FROM_SOURCE
-    msg["To"] = to_email
+    msg["To"] = to_clean
 
     body = MIMEMultipart("alternative")
     body.attach(MIMEText(_wrap(body_html), "html", "utf-8"))

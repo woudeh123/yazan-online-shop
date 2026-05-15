@@ -58,7 +58,9 @@ from botocore.exceptions import ClientError
 from shared.auth import get_user_email, get_user_id, is_admin
 from shared.dynamodb import get_tickets_table
 from shared.mail import esc, send_html
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
+from shared.validation import header_safe, sanitize_text
 
 ALLOWED_CATEGORIES = {"general", "payment", "shipping", "refund", "product"}
 ALLOWED_STATUSES = {"open", "in_progress", "waiting_customer", "resolved", "closed"}
@@ -89,7 +91,13 @@ ALLOWED_ATTACHMENT_TYPES = {
 SAFE_NAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 ORDER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-IMAGES_BUCKET = os.environ["PRODUCT_IMAGES_BUCKET"]
+# Ticket attachments now live in a PRIVATE bucket (ATTACHMENTS_BUCKET).
+# We still read PRODUCT_IMAGES_BUCKET for the (deprecated) public path so
+# pre-migration messages keep rendering — see SECURITY_REPORT.md §1.
+ATTACHMENTS_BUCKET = os.environ.get(
+    "ATTACHMENTS_BUCKET", os.environ.get("PRODUCT_IMAGES_BUCKET", "")
+)
+IMAGES_BUCKET = os.environ.get("PRODUCT_IMAGES_BUCKET", "")
 REGION = os.environ.get("AWS_REGION", "eu-central-1")
 SELLER_EMAIL = os.environ.get("SELLER_EMAIL") or os.environ.get("SES_EMAIL_FROM", "")
 
@@ -132,20 +140,57 @@ def _ticket_id_from_path(event) -> str:
     return (event.get("pathParameters") or {}).get("ticketId") or ""
 
 
-def _validate_attachments(raw) -> tuple[list[str], str | None]:
-    """Only image URLs in our own bucket are accepted, to keep an attacker
-    from making the UI render arbitrary remote assets."""
+def _validate_attachments(
+    raw, owner_user_id: str | None = None
+) -> tuple[list[str], str | None]:
+    """Only image URLs in our own attachments bucket are accepted, and only
+    under the caller's own `tickets/{userId}/...` prefix. This blocks two
+    abuse paths at once:
+
+      1. Remote-asset injection — UI rendering arbitrary URLs.
+      2. Cross-user attachment hijack — referencing another customer's
+         uploaded image just by knowing/guessing their userId.
+    """
     if raw is None:
         return [], None
     if not isinstance(raw, list):
         return [], "attachments must be an array"
+    if len(raw) > 10:
+        return [], "too many attachments (max 10)"
+
+    # Accept either the private attachments bucket (new) or the legacy
+    # public images bucket (so old threads still render). New uploads only
+    # go to ATTACHMENTS_BUCKET via _upload_url below.
+    accepted_hosts: tuple[str, ...] = tuple(
+        b for b in (ATTACHMENTS_BUCKET, IMAGES_BUCKET) if b
+    )
+    if not accepted_hosts:
+        return [], "attachments bucket not configured"
+
     clean: list[str] = []
-    for u in raw[:10]:
+    for u in raw:
         s = str(u or "").strip()
         if not s:
             continue
-        if not s.startswith(f"https://{IMAGES_BUCKET}.s3."):
+        if len(s) > 1024:
+            return [], "attachment URL too long"
+        # Must start with https://<known-bucket>.s3.{region}.amazonaws.com/
+        if not any(
+            s.startswith(f"https://{host}.s3.") for host in accepted_hosts
+        ):
             return [], "attachments must point at the project image bucket"
+        # If we know who owns the message, require the key to be under their
+        # own ticket prefix — `tickets/<userId>/...` — so a customer can't
+        # post a URL that maps to another customer's attachment key.
+        if owner_user_id:
+            try:
+                # Strip "https://<bucket>.s3.<region>.amazonaws.com/" then
+                # check the path prefix.
+                path = s.split(".amazonaws.com/", 1)[1] if ".amazonaws.com/" in s else ""
+            except IndexError:
+                path = ""
+            if not path.startswith(f"tickets/{owner_user_id}/"):
+                return [], "attachment must live under your own ticket folder"
         clean.append(s)
     return clean, None
 
@@ -233,13 +278,22 @@ def _customer_create(event) -> dict:
     if not user_id:
         return error("Unauthorized", 401)
 
+    # Throttle ticket creation to keep one user from spamming the seller inbox.
+    rl = enforce_default(event, bucket="ticket_create", extra=user_id)
+    if rl is not None:
+        return rl
+
     body = parse_body(event) or {}
-    subject = _strip(body.get("subject"), MAX_SUBJECT)
-    message = _strip(body.get("message"), MAX_BODY)
+    # Subject becomes an SES Subject — scrub CR/LF so a hostile customer
+    # can't smuggle additional headers when we email the seller.
+    subject = header_safe(body.get("subject"), max_len=MAX_SUBJECT)
+    message = sanitize_text(body.get("message"), max_len=MAX_BODY)
     category = str(body.get("category") or "general").lower()
     priority = str(body.get("priority") or "med").lower()
     order_id = _strip(body.get("orderId"), 64) or None
-    attachments, err = _validate_attachments(body.get("attachments"))
+    attachments, err = _validate_attachments(
+        body.get("attachments"), owner_user_id=user_id
+    )
     if err:
         return error(err, 400)
 
@@ -333,9 +387,16 @@ def _customer_reply(event) -> dict:
         return error("Unauthorized", 401)
 
     ticket_id = _ticket_id_from_path(event)
+
+    rl = enforce_default(event, bucket="ticket_reply", extra=user_id)
+    if rl is not None:
+        return rl
+
     body = parse_body(event) or {}
-    message = _strip(body.get("message"), MAX_BODY)
-    attachments, err = _validate_attachments(body.get("attachments"))
+    message = sanitize_text(body.get("message"), max_len=MAX_BODY)
+    attachments, err = _validate_attachments(
+        body.get("attachments"), owner_user_id=user_id
+    )
     if err:
         return error(err, 400)
     if not message and not attachments:
@@ -744,21 +805,37 @@ def _apply_status_change(
 # ── Upload-URL handler ──────────────────────────────────────────────────────
 
 def _upload_url(event) -> dict:
-    """Pre-signed S3 POST for an attachment image. Owner-check is implicit
-    via the JWT — the key prefix includes the caller's userId so two users
-    can't write to each other's spaces."""
+    """Pre-signed S3 POST for an attachment image, into the PRIVATE
+    attachments bucket. Owner-check is implicit via the JWT — the key
+    prefix `tickets/{userId}/...` means two users can't write to each
+    other's spaces, and `_validate_attachments` later enforces the same
+    prefix when the URL is re-submitted in a ticket reply.
+
+    The returned `imageUrl` points at the private bucket; consumers fetch
+    it through a separate presigned-GET endpoint, never directly. We
+    return the bucket URL purely so the message metadata round-trips.
+    """
     user_id = get_user_id(event)
     if not user_id:
         return error("Unauthorized", 401)
 
+    # Cap the number of presigned-POST URLs one caller can mint per hour.
+    rl = enforce_default(event, bucket="support_upload", extra=user_id)
+    if rl is not None:
+        return rl
+
+    if not ATTACHMENTS_BUCKET:
+        return error("Attachments bucket not configured", 500)
+
     body = parse_body(event) or {}
     filename = str(body.get("filename") or "").strip()
     content_type = str(body.get("contentType") or "").strip().lower()
-    if not filename:
+    if not filename or len(filename) > 200:
         return error("filename is required", 400)
     if content_type not in ALLOWED_ATTACHMENT_TYPES:
         return error(
-            "contentType must be one of: " + ", ".join(sorted(ALLOWED_ATTACHMENT_TYPES)),
+            "contentType must be one of: "
+            + ", ".join(sorted(ALLOWED_ATTACHMENT_TYPES)),
             400,
         )
 
@@ -766,7 +843,7 @@ def _upload_url(event) -> dict:
     s3 = boto3.client("s3", region_name=REGION)
     try:
         post = s3.generate_presigned_post(
-            Bucket=IMAGES_BUCKET,
+            Bucket=ATTACHMENTS_BUCKET,
             Key=key,
             Fields={"Content-Type": content_type},
             Conditions=[
@@ -782,9 +859,58 @@ def _upload_url(event) -> dict:
     return success({
         "uploadUrl": post["url"],
         "fields": post["fields"],
-        "imageUrl": f"https://{IMAGES_BUCKET}.s3.{REGION}.amazonaws.com/{key}",
+        "imageUrl": (
+            f"https://{ATTACHMENTS_BUCKET}.s3.{REGION}.amazonaws.com/{key}"
+        ),
         "maxBytes": MAX_ATTACHMENT_BYTES,
     })
+
+
+# ── Presigned-GET for private attachments ──────────────────────────────────
+
+def _attachment_download_url(event) -> dict:
+    """Return a short-lived presigned GET URL for a ticket attachment that
+    lives in the PRIVATE attachments bucket.
+
+    Authorization:
+      - admin: can fetch any `tickets/...` key
+      - customer: only `tickets/{caller_userId}/...`
+
+    The frontend will swap the raw `imageUrl` for the result of this call
+    when it goes to render the thumbnail. Old public-bucket URLs (legacy
+    attachments) keep rendering directly — see SECURITY_REPORT.md §1.
+    """
+    user_id = get_user_id(event)
+    if not user_id:
+        return error("Unauthorized", 401)
+
+    if not ATTACHMENTS_BUCKET:
+        return error("Attachments bucket not configured", 500)
+
+    qs = event.get("queryStringParameters") or {}
+    key = (qs.get("key") or "").strip()
+    if not key or len(key) > 512:
+        return error("key is required", 400)
+    if ".." in key or key.startswith("/"):
+        return error("key is invalid", 400)
+    if not key.startswith("tickets/"):
+        return error("key must point at a ticket attachment", 400)
+
+    if not is_admin(event):
+        if not key.startswith(f"tickets/{user_id}/"):
+            return error("Forbidden", 403)
+
+    s3 = boto3.client("s3", region_name=REGION)
+    try:
+        url = s3.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": ATTACHMENTS_BUCKET, "Key": key},
+            ExpiresIn=300,
+        )
+    except ClientError as e:
+        print(f"[tickets] attachment-download presign failed: {e}")
+        return error("Failed to generate download URL", 500)
+    return success({"url": url, "expiresIn": 300})
 
 
 # ── Dispatcher ──────────────────────────────────────────────────────────────
@@ -792,6 +918,12 @@ def _upload_url(event) -> dict:
 def handler(event, context):
     method = _method(event)
     route = _route_key(event)
+
+    # ── Attachment download (auth + ownership inside the handler) ──
+    if route in ("GET /tickets/attachment-url", "GET /admin/tickets/attachment-url"):
+        if route.startswith("GET /admin") and not is_admin(event):
+            return error("Forbidden — admin access required", 403)
+        return _attachment_download_url(event)
 
     # ── Admin (admin-only) ──
     if route == "GET /admin/tickets":

@@ -13,7 +13,9 @@ from boto3.dynamodb.conditions import Key
 from shared.auth import get_user_id
 from shared.dynamodb import get_dynamodb, get_orders_table
 from shared.mail import feedback_admin_email_html, send_html
+from shared.rate_limit import enforce_default
 from shared.response import error, parse_body, success
+from shared.validation import sanitize_text
 
 MAX_COMMENT_LEN = 2000
 ORDER_FEEDBACK_TABLE = os.environ.get("ORDER_FEEDBACK_TABLE", "")
@@ -42,8 +44,14 @@ def handler(event, context):
     if not user_id:
         return error("Unauthorized", 401)
 
+    # Per-user rate-limit. Feedback emails the seller — without this an
+    # attacker can spam the inbox by hammering this endpoint.
+    rl = enforce_default(event, bucket="feedback_submit", extra=user_id)
+    if rl is not None:
+        return rl
+
     order_id = (event.get("pathParameters") or {}).get("orderId", "").strip()
-    if not order_id:
+    if not order_id or len(order_id) > 64:
         return error("orderId is required")
 
     body = parse_body(event) or {}
@@ -55,7 +63,7 @@ def handler(event, context):
     if rating < 1 or rating > 5:
         return error("rating must be between 1 and 5", 400)
 
-    comment = str(body.get("comment") or "").strip()
+    comment = sanitize_text(body.get("comment"), max_len=MAX_COMMENT_LEN)
     if len(comment) > MAX_COMMENT_LEN:
         return error(f"comment may not exceed {MAX_COMMENT_LEN} characters", 400)
 
