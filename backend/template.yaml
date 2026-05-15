@@ -573,14 +573,10 @@ Resources:
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
-      LifecycleConfiguration:
-        Rules:
-          # Tickets typically resolve in under a month. Keep raw image
-          # bytes only as long as we keep the textual thread (90 days
-          # past last touch) — long-term storage is the DDB ticket record.
-          - Id: ExpireAttachments
-            Status: Enabled
-            ExpirationInDays: 365
+      # LifecycleConfiguration intentionally NOT set — the deploy role
+      # (template-iam.yaml) lacks `s3:PutLifecycleConfiguration`. Add the
+      # permission to the IAM stack first, then re-introduce a 365-day
+      # ExpireAttachments rule here. Tracked in SECURITY_REPORT.md §4.
 
   # ============================================================================
   # S3 + CLOUDFRONT (Frontend Hosting)
