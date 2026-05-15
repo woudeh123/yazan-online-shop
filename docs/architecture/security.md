@@ -65,8 +65,8 @@ The shop handles real customer data, real money via PayPal, and admin actions on
 - **FrontendBucket** is fully private, served only through CloudFront via OAC sigv4. `BlockPublicAcls / BlockPublicPolicy / IgnorePublicAcls / RestrictPublicBuckets` all true.
 - **ProductImagesBucket** is public-read **only for the `products/*` prefix**. Other keys (legacy `tickets/*`, `todos/*`) are no longer anonymously fetchable.
 - **AttachmentsBucket** is the new fully-private bucket for customer-support and admin-todo image uploads. The `tickets` Lambda writes uploads here under `tickets/{userId}/{uuid}/{filename}` and serves them through short-lived presigned GETs at `GET /tickets/attachment-url?key=...`. Frontend display flow: receive `imageUrl`, swap for a presigned GET URL, render.
-- **CloudFront response-headers policy** — HSTS, X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy strict-origin-when-cross-origin, conservative CSP (self + PayPal + Google Fonts).
 - **DynamoDB tables**: `DeletionPolicy: Retain` everywhere — accidental stack delete does not destroy data. `RateLimitTable` is the one exception (TTL-cleaned, safe to recreate).
+- **CloudFront security-headers policy** is a tracked follow-up (see [SECURITY_REPORT.md §4](../../SECURITY_REPORT.md#4-remaining-risks--future-work)).
 
 ## Audit trail
 

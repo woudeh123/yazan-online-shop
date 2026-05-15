@@ -619,33 +619,12 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
-  # Adds defense-in-depth response headers to every frontend hit:
-  #   - HSTS so the browser refuses HTTP next time
-  #   - X-Content-Type-Options: nosniff (no MIME guessing)
-  #   - X-Frame-Options: DENY (no clickjacking via <iframe>)
-  #   - Referrer-Policy: strict-origin-when-cross-origin
-  # CSP is intentionally NOT set here — it needs per-environment tuning
-  # (PayPal SDK origin, fonts CDN, …) and a broken CSP white-screens the
-  # SPA. Tracked as a follow-up — see SECURITY_REPORT.md §4.
-  FrontendSecurityHeadersPolicy:
-    Type: AWS::CloudFront::ResponseHeadersPolicy
-    Properties:
-      ResponseHeadersPolicyConfig:
-        Name: !Sub 'yazan-shop-sec-${Environment}'
-        SecurityHeadersConfig:
-          StrictTransportSecurity:
-            AccessControlMaxAgeSec: 63072000
-            IncludeSubdomains: true
-            Preload: true
-            Override: true
-          ContentTypeOptions:
-            Override: true
-          FrameOptions:
-            FrameOption: DENY
-            Override: true
-          ReferrerPolicy:
-            ReferrerPolicy: strict-origin-when-cross-origin
-            Override: true
+  # NB: CloudFront response-headers policy (HSTS / X-Frame-Options /
+  # CSP) intentionally NOT defined here — initial attempt rolled the
+  # dev stack back twice. Adding security headers needs a separate,
+  # iterable change (probably a dedicated `template-cloudfront.yaml`
+  # so a broken policy can't roll back the API + DynamoDB tables).
+  # Tracked in SECURITY_REPORT.md §4.
 
   CloudFrontDistribution:
     Type: AWS::CloudFront::Distribution
@@ -677,7 +656,8 @@ Resources:
           TargetOriginId: S3Origin
           ViewerProtocolPolicy: redirect-to-https
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6  # CachingOptimized
-          ResponseHeadersPolicyId: !Ref FrontendSecurityHeadersPolicy
+          # ResponseHeadersPolicyId: deliberately omitted — see comment
+          # above FrontendSecurityHeadersPolicy slot in this template.
           Compress: true
         CustomErrorResponses:
           - ErrorCode: 403

@@ -173,26 +173,20 @@ dev workflow sets to `http://localhost:4200,http://127.0.0.1:4200` and
 the prod workflow leaves empty — keeping the template free of stage
 intrinsics. Tracked in §4.
 
-### 1.8 No security headers on the SPA origin (Medium → Partially fixed)
+### 1.8 No security headers on the SPA origin (Medium → Deferred)
 
-CloudFront served the SPA without HSTS / X-Frame-Options. A page could
+CloudFront serves the SPA without HSTS / X-Frame-Options. A page could
 be embedded into a malicious frame for clickjacking, and a one-off
 plaintext-HTTP visit would not auto-upgrade.
 
-**Fix:** new `FrontendSecurityHeadersPolicy`
-(`AWS::CloudFront::ResponseHeadersPolicy`) attached to the default
-cache behavior:
-
-- **HSTS** max-age 2 years, `includeSubDomains; preload`.
-- **X-Frame-Options:** `DENY`.
-- **X-Content-Type-Options:** `nosniff`.
-- **Referrer-Policy:** `strict-origin-when-cross-origin`.
-
-**Deferred (§4):** a Content-Security-Policy. An initial CSP value was
-included but pulled back after the dev deploy rollback — CSP needs a
-careful per-environment audit (the PayPal SDK injects iframes, the dev
-build runs on a different origin, etc.) and a broken CSP white-screens
-the SPA. Tracked as a follow-up.
+**Status:** an `AWS::CloudFront::ResponseHeadersPolicy` was added and
+attached to the default cache behavior, but the dev stack rolled back
+twice on the CloudFront update (CloudFront's validator rejected the
+attachment synchronously — exact reason hidden in the truncated GH
+Actions log). Pulled from this PR. Tracked as a follow-up — the right
+shape is probably a dedicated `template-cloudfront.yaml` so a CSP /
+header tweak can be iterated without rolling back the API + DynamoDB
+tables in the main stack.
 
 ### 1.9 Secret hygiene (clean — verified)
 
@@ -311,8 +305,8 @@ SECURITY_REPORT.md              (NEW)
 
 | Severity | Item | Notes |
 | --- | --- | --- |
-| Medium | Strict Content-Security-Policy on the SPA | Initial value caused a CFN rollback in dev. Re-introduce with a per-stage audit — needs the PayPal SDK origins, hashed inline-script policy for Angular's bundled scripts, and a "report-only" rollout. |
-| Medium | Drop `localhost` from prod CORS | The original `!If [IsProd, ...]` was reverted with the rollback. Plan: add a `AllowedExtraOrigins` parameter; dev sets `http://localhost:4200,http://127.0.0.1:4200`, prod leaves empty. |
+| Medium | SPA security-headers policy (HSTS / X-Frame-Options / nosniff / Referrer-Policy / CSP) | CloudFront rejected the inline `ResponseHeadersPolicy` attachment twice during the dev deploy. Move to a dedicated `template-cloudfront.yaml` stack so iteration on headers doesn't roll back the API + DynamoDB tables. |
+| Medium | Drop `localhost` from prod CORS | The original `!If [IsProd, ...]` was reverted with the rollback. Plan: add an `AllowedExtraOrigins` parameter; dev sets `http://localhost:4200,http://127.0.0.1:4200`, prod leaves empty. |
 | Medium | Re-enable `BlockPublicAcls: true` / `IgnorePublicAcls: true` on `ProductImagesBucket` | Reverted with the rollback. Low-impact security delta — the public read access is already constrained to `products/*` by the bucket policy. |
 | Medium | No AWS WAF | App-layer limiter covers the worst cases; WAF would add IP reputation + managed rule sets. Recommended next sprint. |
 | Medium | No CloudWatch alarms on `[rate_limit] BLOCKED`, `paypal_webhook` 403s, or Step-Function `validate_payment` failures | Wire SNS-backed alarms; the events are already logged. |

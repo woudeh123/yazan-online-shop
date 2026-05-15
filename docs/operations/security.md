@@ -148,10 +148,6 @@ aws s3api get-bucket-policy --bucket yazan-shop-images-prod-<acct> \
 # Private attachments bucket has all public access blocked
 aws s3api get-public-access-block --bucket yazan-shop-attachments-prod-<acct>
 
-# CloudFront security headers policy is attached
-aws cloudfront get-distribution --id <dist-id> \
-  --query 'Distribution.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId'
-
 # Webhook lambda actually has a webhook ID
 aws lambda get-function-configuration \
   --function-name yazan-shop-paypal-webhook-prod \
