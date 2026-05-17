@@ -7,6 +7,7 @@ import { CartService } from '../../core/services/cart.service';
 import { WishlistService } from '../../core/services/wishlist.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SeoService } from '../../core/services/seo.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
 import { Product } from '../../shared/models/product.model';
 
 type SortOption = 'newest' | 'name' | 'price-asc' | 'price-desc';
@@ -47,6 +48,7 @@ export class ProductListComponent implements OnInit, OnDestroy {
     public wishlist: WishlistService,
     public auth: AuthService,
     private seo: SeoService,
+    private analytics: AnalyticsService,
   ) { }
 
   viewProduct(id: string): void {
@@ -161,6 +163,12 @@ export class ProductListComponent implements OnInit, OnDestroy {
     if (this.stockOf(product) <= 0) return;
     if (this.cartService.add(product)) {
       this.addedToCart.emit();
+      this.analytics.trackAddToCart({
+        id: product.id,
+        name: product.name,
+        price: Number(product.price) || 0,
+        quantity: 1,
+      });
     }
   }
 

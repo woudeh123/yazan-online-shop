@@ -4,6 +4,7 @@ import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
 import { SeoService } from '../../core/services/seo.service';
 import { RecentlyViewedService } from '../../core/services/recently-viewed.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
 import { Product } from '../../shared/models/product.model';
 
 @Component({
@@ -27,6 +28,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     private cartService: CartService,
     private seo: SeoService,
     private rv: RecentlyViewedService,
+    private analytics: AnalyticsService,
   ) {}
 
   ngOnInit(): void {
@@ -69,6 +71,12 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
         this.seo.setProductSchema(product);
         // Track for "Recently viewed" — done after successful load only.
         this.rv.push(product);
+        // GA4 'view_item' — no-op until the user accepts analytics cookies.
+        this.analytics.trackProductView({
+          id: product.id,
+          name: product.name,
+          price: Number(product.price) || 0,
+        });
       },
       error: () => {
         this.error = 'Produkt konnte nicht geladen werden.';
@@ -121,6 +129,12 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     if (!this.product || this.isSoldOut) return;
     const qty = Math.min(Math.max(1, this.quantity), this.stock);
     this.cartService.add(this.product, qty);
+    this.analytics.trackAddToCart({
+      id: this.product.id,
+      name: this.product.name,
+      price: Number(this.product.price) || 0,
+      quantity: qty,
+    });
   }
 
   isInCart(): boolean {

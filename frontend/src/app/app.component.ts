@@ -1,4 +1,7 @@
 import { Component, OnInit } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs/operators';
+import { AnalyticsService } from './core/services/analytics.service';
 import { AuthService } from './core/services/auth.service';
 import { CartService } from './core/services/cart.service';
 import { ThemeService, Theme } from './core/services/theme.service';
@@ -19,12 +22,21 @@ export class AppComponent implements OnInit {
     public auth: AuthService,
     public cart: CartService,
     public themeService: ThemeService,
+    private router: Router,
+    private analytics: AnalyticsService,
   ) {}
 
   ngOnInit(): void {
     // Subscribe rather than read once: ensures the icon flips immediately
     // when toggled from anywhere (e.g. account page in the future).
     this.themeService.theme$.subscribe(t => this.theme = t);
+
+    // SPA navigations don't emit native page-loads, so we manually feed
+    // each route change to GA4. AnalyticsService no-ops when consent
+    // hasn't been granted, so this is safe to fire unconditionally.
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe((e) => this.analytics.trackPageView(e.urlAfterRedirects));
   }
 
   toggleTheme(): void {
