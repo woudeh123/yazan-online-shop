@@ -120,6 +120,11 @@ Resources:
                   - s3:PutEncryptionConfiguration
                   - s3:GetBucketVersioning
                   - s3:PutBucketVersioning
+                  # Required for AttachmentsBucket auto-expire rule
+                  # (added by AB#23). Without these, any template that
+                  # includes LifecycleConfiguration rolls back.
+                  - s3:GetLifecycleConfiguration
+                  - s3:PutLifecycleConfiguration
                 Resource: '*'
               - Sid: LambdaAndApi
                 Effect: Allow
