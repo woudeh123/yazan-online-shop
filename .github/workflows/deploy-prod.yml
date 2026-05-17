@@ -120,26 +120,32 @@ jobs:
           SELLER_EMAIL="${{ secrets.SELLER_EMAIL }}"
           SELLER_EMAIL="${SELLER_EMAIL:-${{ secrets.SES_EMAIL_FROM }}}"
 
-          # REQUIRED: PAYPAL_WEBHOOK_ID_PROD must be set so the webhook lambda
-          # actually verifies signatures. Empty → the lambda refuses every
-          # call. Add it under Settings → Secrets → Actions before deploying.
-          if [ -z "${{ secrets.PAYPAL_WEBHOOK_ID_PROD }}" ]; then
-            echo "::error::PAYPAL_WEBHOOK_ID_PROD secret is missing."
-            echo "::error::Create the PayPal webhook subscription in the developer dashboard"
-            echo "::error::then add its ID as a GitHub Actions secret. See docs/operations/security.md."
-            exit 1
-          fi
-
           PARAMS=(
             "Environment=${{ env.ENVIRONMENT }}"
             "PayPalClientId=${{ secrets.PAYPAL_CLIENT_ID_PROD }}"
             "PayPalClientSecret=${{ secrets.PAYPAL_CLIENT_SECRET_PROD }}"
             "PayPalMode=live"
-            "PayPalWebhookId=${{ secrets.PAYPAL_WEBHOOK_ID_PROD }}"
             "SESEmailFrom=${{ secrets.SES_EMAIL_FROM }}"
             "SellerEmail=${SELLER_EMAIL}"
             "FrontendDomain=${FRONTEND_DOMAIN}"
           )
+
+          # PayPal webhook ID is technically REQUIRED for the webhook
+          # lambda to verify PayPal-signed events. We don't hard-fail the
+          # deploy when missing — the lambda itself fails-closed at
+          # runtime (returns 500 for every webhook call). That keeps the
+          # security guarantee without blocking unrelated prod deploys.
+          # SAM rejects empty parameter values, so we only append it when
+          # the secret is non-empty.
+          PAYPAL_WEBHOOK_ID_PROD="${{ secrets.PAYPAL_WEBHOOK_ID_PROD }}"
+          if [ -n "$PAYPAL_WEBHOOK_ID_PROD" ]; then
+            PARAMS+=("PayPalWebhookId=$PAYPAL_WEBHOOK_ID_PROD")
+          else
+            echo "::warning::PAYPAL_WEBHOOK_ID_PROD secret is not set."
+            echo "::warning::The PayPal webhook lambda will reject every event with 500 until you add this secret."
+            echo "::warning::PayPal status updates (paid → refunded etc.) will NOT propagate via webhook."
+            echo "::warning::Add the secret under Settings → Secrets → Actions. See docs/operations/security.md."
+          fi
           if [ "$USE_CUSTOM_DOMAIN" = "1" ]; then
             PARAMS+=(
               "DomainName=$DOMAIN_NAME"

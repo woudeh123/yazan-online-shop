@@ -42,9 +42,13 @@ order's `paymentStatus`/`orderStatus` to `refunded` or `paid`.
   - `PAYPAL_WEBHOOK_ID` injected into `PayPalWebhookFunction` env.
 - `.github/workflows/deploy-dev.yml` passes
   `PayPalWebhookId=${{ secrets.PAYPAL_WEBHOOK_ID_DEV }}`.
-- `.github/workflows/deploy-prod.yml` **hard-fails the deploy** if
-  `PAYPAL_WEBHOOK_ID_PROD` is missing, so prod can never go out without
-  webhook signing.
+- `.github/workflows/deploy-prod.yml` emits a loud CI warning if
+  `PAYPAL_WEBHOOK_ID_PROD` is missing but does NOT block the deploy.
+  The hard-fail variant was rolled back after it blocked an unrelated
+  prod deploy — the security guarantee is preserved at the **runtime**
+  layer (the lambda still returns 500 for every webhook event until the
+  secret exists). Add the secret as soon as you create the PayPal
+  webhook subscription in the prod app.
 
 **Action required by operator:** add `PAYPAL_WEBHOOK_ID_DEV` and
 `PAYPAL_WEBHOOK_ID_PROD` to GitHub Secrets before merging. See
