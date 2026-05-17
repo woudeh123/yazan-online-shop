@@ -238,7 +238,8 @@ jobs:
             cognitoUserPoolId: 'INJECT_USER_POOL_ID',
             cognitoClientId: 'INJECT_CLIENT_ID',
             cognitoRegion: 'INJECT_REGION',
-            paypalClientId: 'INJECT_PAYPAL_CLIENT_ID'
+            paypalClientId: 'INJECT_PAYPAL_CLIENT_ID',
+            ga4MeasurementId: 'INJECT_GA4_MEASUREMENT_ID'
           };
           EOF
           sed -i "s|INJECT_API_URL|${API_URL}|g" frontend/src/environments/environment.dev.ts
@@ -246,6 +247,10 @@ jobs:
           sed -i "s|INJECT_CLIENT_ID|${{ needs.deploy-backend.outputs.user-pool-client-id }}|g" frontend/src/environments/environment.dev.ts
           sed -i "s|INJECT_REGION|${{ env.AWS_REGION }}|g" frontend/src/environments/environment.dev.ts
           sed -i "s|INJECT_PAYPAL_CLIENT_ID|${{ secrets.PAYPAL_CLIENT_ID_DEV }}|g" frontend/src/environments/environment.dev.ts
+          # GA4 ID is optional — when the secret isn't set the field stays empty and
+          # AnalyticsService self-disables. Setting it ON is a no-code change: add
+          # the GA4_MEASUREMENT_ID_DEV secret and re-deploy.
+          sed -i "s|INJECT_GA4_MEASUREMENT_ID|${{ secrets.GA4_MEASUREMENT_ID_DEV }}|g" frontend/src/environments/environment.dev.ts
           echo "Generated environment.dev.ts:"
           cat frontend/src/environments/environment.dev.ts
 

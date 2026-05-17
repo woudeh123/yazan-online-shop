@@ -6,6 +6,7 @@ import { OrderService } from '../../core/services/order.service';
 import { CartService } from '../../core/services/cart.service';
 import { CouponService, ValidatedCoupon } from '../../core/services/coupon.service';
 import { AuthService, GuestAccountExistsError } from '../../core/services/auth.service';
+import { AnalyticsService, AnalyticsItem } from '../../core/services/analytics.service';
 import { environment } from '../../../environments/environment';
 
 declare var paypal: any;
@@ -69,7 +70,18 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
     private cartService: CartService,
     private couponService: CouponService,
     public auth: AuthService,
+    private analytics: AnalyticsService,
   ) {}
+
+  /** Map cart items into the shape AnalyticsService expects. */
+  private toAnalyticsItems(): AnalyticsItem[] {
+    return this.items.map((i) => ({
+      id: i.id,
+      name: i.name,
+      price: Number(i.price) || 0,
+      quantity: i.quantity,
+    }));
+  }
 
   /**
    * Guarantees there is an authenticated session before the first
@@ -119,6 +131,11 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
   ngOnInit(): void {
     this.loadCart();
     this.loadPayPalScript();
+    // GA4 'begin_checkout' — fires once when the checkout page mounts with
+    // a non-empty cart. No-op until the user accepts analytics cookies.
+    if (this.items.length > 0) {
+      this.analytics.trackBeginCheckout(this.toAnalyticsItems(), this.total);
+    }
   }
 
   ngAfterViewChecked(): void {
@@ -235,6 +252,7 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
 
     const orderTotal = this.total;
     const orderEmail = this.customer.email;
+    const purchasedItems = this.toAnalyticsItems();
 
     this.orderService.createOrder({
       items: this.items.map(item => ({ id: item.id, quantity: item.quantity })),
@@ -251,6 +269,9 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         this.orderSuccess = true;
         this.cartService.clear();
         this.orderPlaced.emit();
+        if (this.confirmedOrderId) {
+          this.analytics.trackPurchase(this.confirmedOrderId, orderTotal, purchasedItems);
+        }
       },
       error: (err: any) => {
         this.processing = false;
@@ -338,6 +359,9 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
         const orderId = (this as any)._pendingOrderId;
         const orderTotal = this.total;
         const orderEmail = this.customer.email;
+        // Snapshot items BEFORE cartService.clear() wipes them, so
+        // trackPurchase can emit the right line-items list.
+        const purchasedItems = this.toAnalyticsItems();
         return this.paypalService.captureOrder(orderId, data.orderID)
           .toPromise()
           .then(() => {
@@ -350,6 +374,9 @@ export class CheckoutComponent implements OnInit, AfterViewChecked {
               this.orderError = '';
               this.cartService.clear();
               this.orderPlaced.emit();
+              if (orderId) {
+                this.analytics.trackPurchase(orderId, orderTotal, purchasedItems);
+              }
             });
           })
           .catch((err: any) => {

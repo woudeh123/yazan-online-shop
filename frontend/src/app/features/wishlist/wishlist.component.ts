@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { WishlistEntry, WishlistService } from '../../core/services/wishlist.service';
 import { CartService } from '../../core/services/cart.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
 
 @Component({
   selector: 'app-wishlist',
@@ -19,6 +20,7 @@ export class WishlistComponent implements OnInit {
     private cart: CartService,
     private router: Router,
     private t: TranslateService,
+    private analytics: AnalyticsService,
   ) {}
 
   ngOnInit(): void {
@@ -47,6 +49,12 @@ export class WishlistComponent implements OnInit {
 
   addToCart(entry: WishlistEntry): void {
     this.cart.add(entry.product);
+    this.analytics.trackAddToCart({
+      id: entry.product.id,
+      name: entry.product.name,
+      price: Number(entry.product.price) || 0,
+      quantity: 1,
+    });
   }
 
   view(productId: string): void {

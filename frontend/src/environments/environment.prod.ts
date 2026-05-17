@@ -4,5 +4,6 @@ export const environment = {
   cognitoUserPoolId: 'PROD_USER_POOL_ID_PLACEHOLDER',
   cognitoClientId: 'PROD_CLIENT_ID_PLACEHOLDER',
   cognitoRegion: 'eu-central-1',
-  paypalClientId: 'YOUR_PAYPAL_LIVE_CLIENT_ID'
+  paypalClientId: 'YOUR_PAYPAL_LIVE_CLIENT_ID',
+  ga4MeasurementId: ''
 };

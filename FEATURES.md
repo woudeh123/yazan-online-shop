@@ -23,6 +23,7 @@ codebase, single-region (eu-central-1), production-ready.
 - **Multi-language UI** — German default, English available, persisted per user.
 - **Dark mode** — explicit toggle, OS-preference fallback.
 - **Cookie banner + legal pages** — Impressum, Datenschutz, AGB, Widerrufsbelehrung.
+- **Privacy-aware Google Analytics 4** — page views, product views, add-to-cart, begin-checkout, purchase events. Loads only after explicit "Accept all" — no GA cookie set, no `googletagmanager.com` request until consent. IP-anonymized; ad-personalization flags off by default. See [docs/operations/analytics.md](docs/operations/analytics.md).
 - **Trust badges + social proof** — recent-sales ticker on the storefront.
 - **Mobile + desktop responsive** — Angular Material-style breakpoints.
 - **PWA-friendly** — CloudFront-cached SPA shell, SPA fallback on 403/404.
